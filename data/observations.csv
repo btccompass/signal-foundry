@@ -1,0 +1,12 @@
+collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,source,significance
+2026-12-25 03:30 UTC,2026-12-24,btc,49213.0,47068.0,$,up,30,ok,Binance,Everything else is judged against this.
+2026-12-25 03:30 UTC,2026-12-24,sma200,68568.735,68639.33,$,down,49,ok,"Binance close, computed here",The usual line between long uptrends and downtrends.
+2026-12-25 03:30 UTC,2026-12-24,sma365,72046.1991,72151.4393,$,down,53,ok,"Binance close, computed here",CryptoQuant's dividing line between bull and bear markets.
+2026-12-25 03:30 UTC,2026-12-24,sma200w,68784.1036,68766.0301,$,up,100,ok,"Binance close, computed here","A long-run floor that has broken before, in 2022 and now."
+2026-12-25 03:30 UTC,2026-12-24,support_band,70162.45,70946.9,$,down,50,ok,"Binance close, computed here","Cowen's band: support in bull markets, resistance in bear markets."
+2026-12-25 03:30 UTC,2026-12-24,rsi_d,47.3131,41.275,,up,39,ok,"Binance close, computed here",Momentum. Oversold can stay oversold in a downtrend.
+2026-12-25 03:30 UTC,2026-12-24,rsi_w,31.236,27.2668,,up,4,ok,"Binance close, computed here","Slower momentum, fewer false alarms."
+2026-12-25 03:30 UTC,2026-12-24,drawdown,-60.5742,-62.2926,%,up,10,ok,"Binance close, computed here",Past cycle lows were 77% to 93% down on daily closes.
+2026-12-25 03:30 UTC,2026-12-24,vol30,87.298,85.5235,%,up,100,ok,"Binance close, computed here",How violent the market is now.
+2026-12-25 03:30 UTC,2026-12-24,mvrv,0.9949,0.9505,x,up,,ok,Explore21,"Below 1 the average coin is held at a loss. It has usually come late in bear markets, and price has usually fallen further first."
+2026-12-25 03:30 UTC,2026-12-24,mvrv_z,-0.008,-0.0781,,up,,ok,Explore21,"Same idea as MVRV, scaled by history. Around or below 0 is historically cheap."

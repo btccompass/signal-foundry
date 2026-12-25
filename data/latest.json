@@ -1,0 +1,395 @@
+{
+ "updated": "2026-12-25 03:30 UTC",
+ "mode": "recorded",
+ "thesis": {
+  "stance": "Downtrend, historically cheap: possible bottom, not confirmed",
+  "confidence": "Low",
+  "confidence_basis": "3 of 6 evidence areas available; missing: macro and liquidity, sentiment, derivatives. This is a grade, not a probability.",
+  "price": 49213.0,
+  "as_of": "2026-12-24",
+  "levels": {
+   "cycle_low": 43079.0,
+   "cycle_low_date": "2026-12-05",
+   "realised_price": 49465,
+   "sma200": 68569,
+   "sma365": 72046,
+   "support_band": 70162
+  },
+  "evidence_for_upside": [
+   {
+    "area": "Valuation",
+    "text": "MVRV is 0.99. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
+   },
+   {
+    "area": "Momentum",
+    "text": "Weekly RSI is 31, washed out."
+   }
+  ],
+  "evidence_for_downside": [
+   {
+    "area": "Trend",
+    "text": "Price is below its 200-day average ($68,569)."
+   },
+   {
+    "area": "Trend",
+    "text": "Price is below its 365-day average ($72,046)."
+   },
+   {
+    "area": "Trend",
+    "text": "The 200-day average is falling."
+   },
+   {
+    "area": "Trend",
+    "text": "Price is below the weekly support band ($70,162)."
+   },
+   {
+    "area": "Momentum",
+    "text": "Price is 18% lower than 30 days ago."
+   }
+  ],
+  "missing": [
+   "Macro and liquidity",
+   "Sentiment",
+   "Derivatives"
+  ],
+  "scenarios": {
+   "bull": {
+    "title": "The low is in",
+    "summary": "$43,079 on 05 Dec 2026 was the closing low, and a new uptrend is forming.",
+    "support": [
+     {
+      "area": "Valuation",
+      "text": "MVRV is 0.99. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
+     },
+     {
+      "area": "Momentum",
+      "text": "Weekly RSI is 31, washed out."
+     }
+    ],
+    "against": [
+     {
+      "area": "Trend",
+      "text": "Price is below its 200-day average ($68,569)."
+     },
+     {
+      "area": "Trend",
+      "text": "Price is below its 365-day average ($72,046)."
+     },
+     {
+      "area": "Trend",
+      "text": "The 200-day average is falling."
+     },
+     {
+      "area": "Trend",
+      "text": "Price is below the weekly support band ($70,162)."
+     },
+     {
+      "area": "Momentum",
+      "text": "Price is 18% lower than 30 days ago."
+     }
+    ],
+    "watch": [
+     "200-day average",
+     "Realised price",
+     "Weekly support band",
+     "Net dollar liquidity"
+    ],
+    "confirm": [
+     "A daily close above the 200-day average ($68,569) after MVRV has been below 1",
+     "A weekly close above the support band ($70,162)",
+     "Realised price rising over 30 days"
+    ],
+    "invalid": [
+     "A daily close below $43,079"
+    ]
+   },
+   "base": {
+    "title": "Bottoming takes time",
+    "summary": "Price is cheap against past cycles but still in a downtrend. Expect a wide range and retests rather than a straight recovery.",
+    "support": [
+     {
+      "area": "Valuation",
+      "text": "MVRV is 0.99. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
+     },
+     {
+      "area": "Trend",
+      "text": "Price is below its 200-day average ($68,569)."
+     },
+     {
+      "area": "Trend",
+      "text": "Price is below its 365-day average ($72,046)."
+     },
+     {
+      "area": "Trend",
+      "text": "The 200-day average is falling."
+     },
+     {
+      "area": "Trend",
+      "text": "Price is below the weekly support band ($70,162)."
+     }
+    ],
+    "against": [
+     {
+      "area": "Sample size",
+      "text": "This pattern rests on only five earlier episodes."
+     }
+    ],
+    "watch": [
+     "MVRV",
+     "Closing low",
+     "200-day average"
+    ],
+    "confirm": [
+     "Closes stay between $43,079 and $68,569"
+    ],
+    "invalid": [
+     "A daily close below $43,079 (bear case) or above $68,569 (bull case)"
+    ]
+   },
+   "bear": {
+    "title": "One more leg down",
+    "summary": "After MVRV first fell below 1, price fell a further 0% to 58% within a year in the 5 earlier episodes.",
+    "support": [
+     {
+      "area": "Trend",
+      "text": "Price is below its 200-day average ($68,569)."
+     },
+     {
+      "area": "Trend",
+      "text": "Price is below its 365-day average ($72,046)."
+     },
+     {
+      "area": "Trend",
+      "text": "The 200-day average is falling."
+     },
+     {
+      "area": "Trend",
+      "text": "Price is below the weekly support band ($70,162)."
+     },
+     {
+      "area": "Momentum",
+      "text": "Price is 18% lower than 30 days ago."
+     }
+    ],
+    "against": [
+     {
+      "area": "Valuation",
+      "text": "MVRV is 0.99. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
+     },
+     {
+      "area": "Momentum",
+      "text": "Weekly RSI is 31, washed out."
+     }
+    ],
+    "watch": [
+     "Closing low",
+     "High-yield credit spread",
+     "Broad dollar",
+     "Realised price"
+    ],
+    "confirm": [
+     "A daily close below $43,079"
+    ],
+    "invalid": [
+     "A daily close above the 200-day average ($68,569)"
+    ]
+   }
+  }
+ },
+ "changes": [],
+ "observations": {
+  "btc": {
+   "metric": "btc",
+   "label": "Bitcoin daily close",
+   "value": 49213.0,
+   "unit": "$",
+   "previous": 47068.0,
+   "direction": "up",
+   "percentile_4y": 30,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "Everything else is judged against this."
+  },
+  "sma200": {
+   "metric": "sma200",
+   "label": "200-day average",
+   "value": 68568.735,
+   "unit": "$",
+   "previous": 68639.33,
+   "direction": "down",
+   "percentile_4y": 49,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance close, computed here",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "The usual line between long uptrends and downtrends."
+  },
+  "sma365": {
+   "metric": "sma365",
+   "label": "365-day average",
+   "value": 72046.1991,
+   "unit": "$",
+   "previous": 72151.4393,
+   "direction": "down",
+   "percentile_4y": 53,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance close, computed here",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "CryptoQuant's dividing line between bull and bear markets."
+  },
+  "sma200w": {
+   "metric": "sma200w",
+   "label": "200-week average",
+   "value": 68784.1036,
+   "unit": "$",
+   "previous": 68766.0301,
+   "direction": "up",
+   "percentile_4y": 100,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance close, computed here",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "A long-run floor that has broken before, in 2022 and now."
+  },
+  "support_band": {
+   "metric": "support_band",
+   "label": "Weekly support band, upper edge",
+   "value": 70162.45,
+   "unit": "$",
+   "previous": 70946.9,
+   "direction": "down",
+   "percentile_4y": 50,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance close, computed here",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "Cowen's band: support in bull markets, resistance in bear markets."
+  },
+  "rsi_d": {
+   "metric": "rsi_d",
+   "label": "RSI, 14-day",
+   "value": 47.3131,
+   "unit": "",
+   "previous": 41.275,
+   "direction": "up",
+   "percentile_4y": 39,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance close, computed here",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "Momentum. Oversold can stay oversold in a downtrend."
+  },
+  "rsi_w": {
+   "metric": "rsi_w",
+   "label": "RSI, 14-week",
+   "value": 31.236,
+   "unit": "",
+   "previous": 27.2668,
+   "direction": "up",
+   "percentile_4y": 4,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance close, computed here",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "Slower momentum, fewer false alarms."
+  },
+  "drawdown": {
+   "metric": "drawdown",
+   "label": "Below the all-time high close",
+   "value": -60.5742,
+   "unit": "%",
+   "previous": -62.2926,
+   "direction": "up",
+   "percentile_4y": 10,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance close, computed here",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "Past cycle lows were 77% to 93% down on daily closes."
+  },
+  "vol30": {
+   "metric": "vol30",
+   "label": "Realised volatility, 30-day",
+   "value": 87.298,
+   "unit": "%",
+   "previous": 85.5235,
+   "direction": "up",
+   "percentile_4y": 100,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Binance close, computed here",
+   "url": "https://www.binance.com/en/trade/BTC_USDT",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "How violent the market is now."
+  },
+  "mvrv": {
+   "metric": "mvrv",
+   "label": "MVRV ratio",
+   "value": 0.9949,
+   "unit": "x",
+   "previous": 0.9505,
+   "direction": "up",
+   "percentile_4y": null,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Explore21",
+   "url": "https://charts.explore21.com/",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "Below 1 the average coin is held at a loss. It has usually come late in bear markets, and price has usually fallen further first."
+  },
+  "mvrv_z": {
+   "metric": "mvrv_z",
+   "label": "MVRV Z-Score",
+   "value": -0.008,
+   "unit": "",
+   "previous": -0.0781,
+   "direction": "up",
+   "percentile_4y": null,
+   "as_of": "2026-12-24",
+   "collected": "2026-12-25 03:30 UTC",
+   "source": "Explore21",
+   "url": "https://charts.explore21.com/",
+   "quality": "ok",
+   "age_days": 1,
+   "significance": "Same idea as MVRV, scaled by history. Around or below 0 is historically cheap."
+  }
+ },
+ "sources": {
+  "mvrv": "recorded reading, not collected by this run",
+  "mvrv_z": "recorded reading, not collected by this run"
+ },
+ "headlines": [],
+ "ledger_summary": {
+  "us": {
+   "open": 3,
+   "correct": 0,
+   "wrong": 0
+  },
+  "analyst": {
+   "open": 1,
+   "correct": 3,
+   "wrong": 6
+  }
+ }
+}
