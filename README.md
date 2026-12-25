@@ -1,15 +1,18 @@
 # Signal Foundry
 
-A Bitcoin research page, plus a daily job that collects data, updates a three-scenario view and scores its own forecasts.
+A daily macro view of Bitcoin: where it is in the four-year cycle, and what the plan does.
+
+**The plan:** buy when BTC Compass has 10 or more buy votes, hold through weak patches, sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029).
 
 - `index.html`: the page
-- `run.py`, `engine/`: the daily job
-- `data/latest.json`: today's reading. `data/snapshots/`: every past day, kept as it was
-- `data/observations.csv`: every reading ever collected
+- `run.py`, `engine/`: the daily job. `engine/plan.py` holds the plan's rules
+- `data/plan.json`: today's plan. `data/plan_log.csv`: the live record, one line a day, never rewritten
+- `data/latest.json`: market readings. `data/snapshots/`: every past day, kept as it was
 - `data/forecasts.json`: the forecast scoreboard. Add forecasts here; do not edit old ones
-- `data/alerts.json`: detected changes
-- `data/strategies.json`: strategy tests, re-run every Sunday
 - `research/library.json`: analyst profiles and tested claims, with sources
 - `drafts/`: posts for review. Nothing is posted automatically
+
+Compass votes come from the BTC Compass repository. If it stops, this page says so.
+The charting and backtesting tools that used to be on the page are in this repository's history.
 
 Research, not financial advice. Price and on-chain history to 23 May 2026 comes from Coin Metrics community data. Check its licence before any commercial use.

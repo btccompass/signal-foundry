@@ -1,7 +1,7 @@
 """Daily run: collect, detect changes, update thesis, score forecasts, write everything to files.  python run.py [--offline]"""
 import csv, json, os, sys
 import pandas as pd
-from engine import collect, intel, validate
+from engine import collect, intel, plan, validate
 
 R = collect.ROOT
 def J(p, default=None):
@@ -39,7 +39,13 @@ def main(offline=False, now=None):
     research = J("data/strategies.json")
     series = {**{k: v[2] for k, v in intel.price_series(price).items()}, **metrics}
     th = intel.thesis(obs, price, series, research)
+    if not offline:
+        try: status["compass"] = plan.update_compass()
+        except Exception as e: status["compass"] = f"failed: {str(e)[:80]}"
+    pl = plan.build(now); before = J("data/plan.json") or {}; W("data/plan.json", pl)
+    if not offline and str(status.get("btc", "")).startswith("ok"): plan.log(pl)
     ch = intel.changes(obs, series, old.get("observations"), th["stance"], old.get("thesis", {}).get("stance"))
+    if before.get("stage") and before["stage"] != pl["stage"]: ch.insert(0, dict(level="high", metric="plan", text=f"The plan moved to a new stage: {pl['headline']}"))
     ledger = intel.score(J("data/forecasts.json", []), price); W("data/forecasts.json", ledger)
     out = dict(updated=now.strftime("%Y-%m-%d %H:%M UTC"), mode="recorded" if offline else "live", thesis=th, changes=ch, observations=obs, sources=status, headlines=news,
         ledger_summary={w: {s: sum(f["who_type"] == w and f["status"] == s for f in ledger) for s in ("open", "correct", "wrong")} for w in ("us", "analyst")})
@@ -56,11 +62,11 @@ def main(offline=False, now=None):
     if big:                                                # a draft only when something changed
         lines = "\n".join("- " + c["text"] for c in big); L = th["levels"]
         open(f"{R}/drafts/{now:%Y-%m-%d}-change.md", "w", encoding="utf-8").write(f"# Draft for review. Not posted.\n\nWhat changed on {now:%d %B %Y}:\n{lines}\n\n**Current view:** {th['stance']}\n**Confidence:** {th['confidence']}. {th['confidence_basis']}\n\n**What would change it:** {th['scenarios']['base']['invalid'][0]}\n\nCheck each number in data/latest.json before posting.\n")
-    ok = sum(str(v).startswith("ok") for v in status.values()); print(f"{th['stance']} | confidence {th['confidence']} | {ok}/{len(status)} sources live | {len(ch)} changes")
+    ok = sum(str(v).startswith("ok") for v in status.values()); print(pl["headline"]); print(f"{th['stance']} | confidence {th['confidence']} | {ok}/{len(status)} sources live | {len(ch)} changes")
     for k, v in status.items():
         if not str(v).startswith("ok"): print("  ", k, v)
     s = os.environ.get("GITHUB_STEP_SUMMARY")
-    if s: open(s, "a").write(f"## {th['stance']}\n\nBitcoin ${th['price']:,.0f} on {th['as_of']}. {ok} of {len(status)} sources live.\n\n" + "\n".join(f"- {k}: {v}" for k, v in status.items()) + "\n")
+    if s: open(s, "a").write(f"## {pl['headline']}\n\nMarket view: {th['stance']}\n\nBitcoin ${th['price']:,.0f} on {th['as_of']}. {ok} of {len(status)} sources live.\n\n" + "\n".join(f"- {k}: {v}" for k, v in status.items()) + "\n")
     if not offline and str(status.get("btc", "")).startswith("failed"): sys.exit("No price source worked. Files were still written; see the list above.")
     return out
 
