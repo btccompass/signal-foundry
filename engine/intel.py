@@ -17,12 +17,13 @@ def rsi(c, n=14):
     return 100 - 100 / (1 + u / l)
 
 def price_series(c):
-    wk = c.resample("W").last(); wk.index = wk.index[:-1].append(c.index[-1:])      # date an unfinished week by its latest day
+    wk = c.resample("W").last(); full = wk[wk.index <= c.index[-1]]      # finished weeks only, as in plan.py
+    wk.index = wk.index[:-1].append(c.index[-1:])      # date an unfinished week by its latest day
     return {"btc": ("Bitcoin daily close", "$", c, "Everything else is judged against this."),
      "sma200": ("200-day average", "$", c.rolling(200).mean(), "The usual line between long uptrends and downtrends."),
      "sma365": ("365-day average", "$", c.rolling(365).mean(), "CryptoQuant's dividing line between bull and bear markets."),
      "sma200w": ("200-week average", "$", c.rolling(1400).mean(), "A long-run floor that has broken before, in 2022 and now."),
-     "support_band": ("Weekly support band, upper edge", "$", pd.concat([wk.rolling(20).mean(), wk.ewm(span=21, adjust=False).mean()], axis=1).max(axis=1), "Cowen's band: support in bull markets, resistance in bear markets."),
+     "support_band": ("Weekly support band, upper edge", "$", pd.concat([full.rolling(20).mean(), full.ewm(span=21, adjust=False).mean()], axis=1).max(axis=1), "Cowen's band: support in bull markets, resistance in bear markets."),
      "rsi_d": ("RSI, 14-day", "", rsi(c), "Momentum. Oversold can stay oversold in a downtrend."), "rsi_w": ("RSI, 14-week", "", rsi(wk), "Slower momentum, fewer false alarms."),
      "drawdown": ("Below the all-time high close", "%", (c / c.cummax() - 1) * 100, "Past cycle lows were 77% to 93% down on daily closes."),
      "vol30": ("Realised volatility, 30-day", "%", c.pct_change().rolling(30).std() * 365 ** .5 * 100, "How violent the market is now.")}
@@ -83,11 +84,12 @@ def thesis(obs, price, series, research):
     def e(side, area, text): (bull if side else bear).append(dict(area=area, text=text))
     s200, s365, band, rp, mv = lvl("sma200"), lvl("sma365"), lvl("support_band"), g("realized_price"), g("mvrv")
     if rp is None and mv: rp = p / mv
-    e(p > s200, "Trend", f"Price is {'above' if p > s200 else 'below'} its 200-day average ({usd(s200)}).")
-    e(p > s365, "Trend", f"Price is {'above' if p > s365 else 'below'} its 365-day average ({usd(s365)}).")
     if obs["btc"]["quality"] != "ok": missing.append("A current price")
-    slope = price.rolling(200).mean().diff(30).iloc[-1]; e(slope > 0, "Trend", f"The 200-day average is {'rising' if slope > 0 else 'falling'}.")
-    if band: e(p > band, "Trend", f"Price is {'above' if p > band else 'below'} the weekly support band ({usd(band)}).")
+    slope = price.rolling(200).mean().diff(30).iloc[-1]                       # these overlap heavily, so they count as one point a side
+    marks = [(p > s200, f"its 200-day average ({usd(s200)})"), (p > s365, f"its 365-day average ({usd(s365)})"), (p > band, f"the weekly support band ({usd(band)})")]
+    for side, word in ((True, "above"), (False, "below")):
+        hit = [t for ok, t in marks if ok == side]
+        if hit: e(side, "Trend", f"Price is {word} {', '.join(hit[:-1]) + ' and ' if len(hit) > 1 else ''}{hit[-1]}." + (f" The 200-day average is {'rising' if slope > 0 else 'falling'}." if (slope > 0) == side else ""))
     if mv is not None:
         if mv < 1.2: e(True, "Valuation", f"MVRV is {mv:.2f}. {f'The average holder is at a loss, which happened in only {n_ep} earlier periods since 2011' if mv < 1 else 'Price is close to the average holder’s cost'}.")
         elif mv > 3: e(False, "Valuation", f"MVRV is {mv:.2f}, a level seen near past tops.")
@@ -114,10 +116,11 @@ def thesis(obs, price, series, research):
         f = series["funding"].iloc[-7:].mean()
         if f < 0 or f > .03: e(f < 0, "Derivatives", f"Seven-day average funding is {f:.3f}%: {'shorts are paying' if f < 0 else 'longs are crowded'}.")
     else: missing.append("Derivatives")
-    up, cheap, rich = p > s200, mv is not None and mv < 1.2, mv is not None and mv > 3
-    stance = ("Uptrend, stretched valuation" if rich else "Uptrend") if up and p > s365 else "Recovery attempt, not confirmed" if up else \
-             "Downtrend, historically cheap: possible bottom, not confirmed" if cheap else "Downtrend"
-    top = price.idxmax(); low = price.loc[top:].min(); lowd = price.loc[top:].idxmin()
+    up, cheap, near, rich = p > s200, mv is not None and mv < 1, mv is not None and mv < 1.2, mv is not None and mv > 3
+    top = price.idxmax(); reset = "mvrv" not in series or p >= price.max() or (series["mvrv"].loc[top:] < 1).any()      # has the average holder been at a loss since the top?
+    stance = ("Uptrend, stretched valuation" if rich else "Uptrend" if reset else "Uptrend, but it began without the usual washout") if up and p > s365 else "Recovery attempt, not confirmed" if up else \
+             "Downtrend, historically cheap: possible bottom, not confirmed" if cheap else "Downtrend, getting cheaper" if near else "Downtrend"
+    low = price.loc[top:].min(); lowd = price.loc[top:].idxmin()
     have = 6 - len(missing); trend_side = sum(x["area"] == "Trend" for x in bull); clash = bull and bear and .33 < len(bull) / (len(bull) + len(bear)) < .67
     conf = "Low" if have <= 3 or obs["btc"]["quality"] != "ok" else "Medium" if clash or missing or have < 6 else "High"
     ep = research["mvrv_below_1_episodes"]; falls = sorted(abs(x["further_fall_pct"]) for x in ep)
