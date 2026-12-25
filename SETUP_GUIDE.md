@@ -29,5 +29,5 @@ It then runs by itself each day just after 00:23 UTC (7:23 pm in Toronto in wint
 
 ## If something goes wrong
 - **Red cross on the run:** click it, open the failed step and copy the last lines to Claude.
-- **One source failed:** the rest still works. The page lists what is missing and lowers its confidence.
-- **No charts on the page:** scroll to **System check** and click **Test my connections**.
+- **One source failed:** the rest still works. The run report lists what is missing.
+- **The page looks old:** close it and open it again. GitHub can take a few minutes to show an update.

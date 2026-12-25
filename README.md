@@ -13,6 +13,6 @@ A daily macro view of Bitcoin: where it is in the four-year cycle, and what the 
 - `drafts/`: posts for review. Nothing is posted automatically
 
 Compass votes come from the BTC Compass repository. If it stops, this page says so.
-The charting and backtesting tools that used to be on the page are in this repository's history.
+The page shows only the plan, the chart, the worst drops and the indicators. Forecasts and research are still collected here but are not shown.
 
 Research, not financial advice. Price and on-chain history to 23 May 2026 comes from Coin Metrics community data. Check its licence before any commercial use.
