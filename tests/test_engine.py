@@ -27,6 +27,14 @@ class Ledger(unittest.TestCase):
         out = intel.score([f("close_below", 95, "2026-02-01"), f("stays_above", 95, "2026-02-01"), f("close_above", 130, "2026-01-03"), f("close_above", 130, "2026-02-01"), f("stays_below", 130, "2026-01-03")], p)
         self.assertEqual([x["status"] for x in out], ["correct", "wrong", "wrong", "open", "correct"])
 
+class Macro(unittest.TestCase):
+    def test_three_months_means_three_months(self):
+        """A weekly or daily series must be compared by date, not by number of rows."""
+        d = validate.load(); d = d.loc[:"2026-12-24"]; now = pd.Timestamp("2026-12-25"); i = pd.bdate_range("2025-01-01", "2026-12-24")
+        s = pd.Series(100.0, i); s.loc["2026-12-15":] = 90; s.loc[:"2026-10-01"] = 80      # lower than 13 days ago, higher than 91 days ago
+        m = {"net_liquidity": s}; o = intel.observations(d.close, "x", m, now); r = json.load(open(f"{ROOT}/data/strategies.json"))
+        t = " ".join(x["text"] for x in intel.thesis(o, d.close, m, r)["evidence_for_upside"]); self.assertIn("Net dollar liquidity is higher than three months ago", t)
+
 class Pipeline(unittest.TestCase):
     """The whole live path against simulated source replies, in a temporary copy of the project."""
     def setUp(self):
