@@ -112,6 +112,29 @@ GROUPS = [("What holders paid", [("mvrv", "MVRV", "{:.2f}", 1, 2.5, "Price again
  ("The wider crypto market", [("dom", "Bitcoin dominance", "{:.0f}%", -58, -42, "Bitcoin's share of all crypto"), ("alt", "Altcoin season", "{:.0f}%", 25, 75, "Share of big coins beating Bitcoin"), ("cbbi", "CBBI", "{:.0f}", 25, 85, "A blend of other cycle measures"), ("spx", "Against the S&P 500", "{:+.0f}%", -20, 50, "90-day return minus the stock market's")]),
  ("Mood and money", [("fng", "Fear & Greed", "{:.0f}", 25, 75, "Crowd mood, 0 is extreme fear"), ("m2", "US money supply", "{:+.1f}%", -5, 0, "Growth over a year"), ("dxy", "US dollar", "{:.2f}", 1, 1.03, "Against its 50-day average")])]
 
+def limit(k, f, x, high):
+    """A threshold as words: 'under 1.00', 'over 58%'."""
+    up = bool(high) != (k in ("dom", "m2")); return ("over " if up else "under ") + f.format(abs(x) if k in ("dom", "m2") else x)
+
+def daily_colours(c, votes, own, compass_own):
+    """One letter a day for the chart: B buy, K hold, S selling, H in cash."""
+    v, r, ix = votes.value.values, votes.risk.values, c.index; a, b = [], []
+    for i in range(len(ix)):
+        s = selling_season(ix[i])
+        a.append("B" if v[i] >= BUY_VOTES and not s else "S" if own.iloc[i] and s else "K" if own.iloc[i] else "H")
+        b.append("B" if v[i] >= BUY_VOTES else "S" if r[i] >= SELL_VOTES else "K" if compass_own.iloc[i] else "H")
+    return "".join(a), "".join(b)
+
+def growth(E, T, base="2018-01-01"):
+    """$10,000 put in at the first buy after `base`, after fees, for the plan, Compass and holding."""
+    first = next(x["date"] for x in T if x["side"] == "buy" and x["date"] >= base); v = lambda q, d: round(float(E[q].loc[d] / E[q].loc[first] * 10000)); last = E["plan"].index[-1]
+    steps = []; b = None
+    for x in T:
+        if x["date"] < first: continue
+        if x["side"] == "buy": b = x
+        else: steps.append(dict(bought=b["date"], buy=b["price"], sold=x["date"], sell=x["price"], value=v("plan", x["date"])))
+    return dict(since=first, steps=steps, today=v("plan", last), hold=v("hold", last), compass=v("compass", last))
+
 def indicators(row):
     """Compass's own thresholds. Negative limits mean higher is better (dominance, money supply)."""
     out = []
@@ -120,12 +143,12 @@ def indicators(row):
         for k, name, f, lo, hi, what in items:
             try: x = float(row[k])
             except (KeyError, TypeError, ValueError): x = float("nan")
-            if x != x: rows.append(dict(name=name, what=what, value="No data", vote="none")); continue
+            if x != x: rows.append(dict(name=name, what=what, value="No data", vote="none", cheap=limit(k, f, lo, 0), risky=limit(k, f, hi, 1))); continue
             if k == "dom": vote = "cheap" if x > 58 else "risky" if x < 42 else "neutral"
             elif k == "m2": vote = "cheap" if x > 5 else "risky" if x < 0 else "neutral"
             elif k == "pi": vote = "cheap" if x < lo else "risky" if x >= hi else "neutral"
             else: vote = "cheap" if x < lo else "risky" if x > hi else "neutral"
-            rows.append(dict(name=name, what=what, value=f.format(x), vote=vote))
+            rows.append(dict(name=name, what=what, value=f.format(x), vote=vote, cheap=limit(k, f, lo, 0), risky=limit(k, f, hi, 1)))
         out.append(dict(group=g, items=rows))
     return out
 
@@ -177,6 +200,7 @@ def build(now):
     ot, ttr, *_ = simulate_trend(c, votes, up); alt = ot.where(~time_out(c.index), 0.0)
     E = dict(plan=curve(c, own), compass=curve(c, oc), trend_plan=curve(c, ot), trend_plan_time=curve(c, alt), hold=curve(c, own * 0 + 1)); first = c.index[trades[0]["i"]]; since = pd.Timestamp(RECORD_START)
     k = lambda q: round(float(q.iloc[-1] / q.loc[since] * 100), 2) if since in q.index else None
+    sp, sc = daily_colours(c, votes, own, oc)
     try:
         live = pd.read_csv(io.StringIO(get(COMPASS).text)).iloc[-1]; ind = indicators(live); ind_date = str(live["date_utc"])
     except Exception: ind, ind_date = None, None
@@ -187,8 +211,9 @@ def build(now):
         trend=dict(up=trend, turns_up_above=round(float(hi.iloc[-1])), breaks_below=round(float(lo.iloc[-1]))),
         time=dict(season=se, **nd), trades=T, compass_plan=dict(says=cnow, owns=bool(oc.iloc[-1]), since=TC[-1]["date"], price=TC[-1]["price"], trades=TC), weak_patches=W, weak_patch_now=now_patch,
         tested=[dict(id=n, name=names[n], full=stats(q, first), since_2015=stats(q, "2015-01-01")) for n, q in E.items()],
+        growth=growth(E, T),
         record=dict(start=RECORD_START, days=int((t - since).days), **{n: k(q) for n, q in E.items()}),
-        chart=dict(start=str(c.index[0].date()), close=[float(f"{x:.5g}") for x in c.values], own="".join("1" if x else "0" for x in own.values), own_compass="".join("1" if x else "0" for x in oc.values)))
+        chart=dict(start=str(c.index[0].date()), close=[float(f"{x:.5g}") for x in c.values], plan=sp, compass=sc))
 
 def log(o):
     """One line a day, never rewritten. This is the live record."""
