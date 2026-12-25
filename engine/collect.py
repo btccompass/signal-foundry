@@ -1,5 +1,6 @@
 """Collectors. Each returns a daily/weekly/monthly pandas Series. One failing source never stops the rest."""
 import csv, io, os, time
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np, pandas as pd, requests
 import xml.etree.ElementTree as ET
 
@@ -10,7 +11,8 @@ def get(url, tries=3):
     err = None
     for i in range(tries):
         try:
-            r = requests.get(url, headers=UA, timeout=15)
+            # FRED stalls cloud servers that pose as a browser, so it gets a plain request
+            r = requests.get(url, headers={} if "stlouisfed" in url else UA, timeout=15)
             if r.status_code == 200: return r
             err = f"HTTP {r.status_code}"
             if r.status_code not in (418, 429, 500, 502, 503, 504): break
@@ -99,12 +101,16 @@ FEEDS = {"Federal Reserve": "https://www.federalreserve.gov/feeds/press_monetary
 
 def collect_all():
     got, status = {}, {}
-    for k, m in METRICS.items():
+    def one(k):
         try:
-            s = m[5]()
+            s = METRICS[k][5]()
             if not len(s): raise RuntimeError("no rows")
-            got[k] = s; status[k] = "ok"
-        except Exception as e: status[k] = f"failed: {str(e)[:80]}"
+            return s, "ok"
+        except Exception as e: return None, f"failed: {str(e)[:80]}"
+    with ThreadPoolExecutor(4) as pool:
+        for k, (s, msg) in zip(METRICS, pool.map(one, METRICS)):
+            status[k] = msg
+            if s is not None: got[k] = s
     if {"fed_assets", "tga", "rrp"} <= got.keys():
         j = pd.concat([got["fed_assets"], got["tga"], got["rrp"]], axis=1).ffill().dropna()
         got["net_liquidity"] = j.iloc[:, 0] - j.iloc[:, 1] - j.iloc[:, 2]; status["net_liquidity"] = "ok"
