@@ -11,7 +11,6 @@ WHY = {"mvrv": "Below 1 the average coin is held at a loss. It has usually come 
  "curve": "Below zero has often come before recessions, with long and variable lags.", "dollar": "A stronger dollar tightens global financial conditions.", "hy_spread": "Stress in risky company debt. A sharp rise is a warning for all risk assets.",
  "fed_assets": "Part of the net liquidity sum.", "tga": "Cash the Treasury holds outside markets. Rising drains liquidity.", "rrp": "Cash parked at the Fed.", "net_liquidity": "Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets.",
  "m2": "Money supply. Moves slowly and is reported with a long delay.", "cpi": "Drives what the Fed can do next.", "sp500": "Risk appetite in the largest market."}
-CADENCE = {"m2": 5, "fed_assets": 13, "tga": 13, "net_liquidity": 13, "cpi": 3}
 
 def rsi(c, n=14):
     d = c.diff(); u = d.clip(lower=0).ewm(alpha=1/n, adjust=False, min_periods=n).mean(); l = (-d.clip(upper=0)).ewm(alpha=1/n, adjust=False, min_periods=n).mean()
@@ -95,15 +94,17 @@ def thesis(obs, price, series, research):
     else: missing.append("On-chain valuation")
     if g("puell") is not None and (g("puell") < .6 or g("puell") > 2.5): e(g("puell") < .6, "Miners", f"Puell Multiple is {g('puell'):.2f}: miner income is {'depressed' if g('puell') < .6 else 'unusually high'}.")
     if "realized_price" in series and len(series["realized_price"]) > 31:
-        r = series["realized_price"]; ch = (r.iloc[-1] / r.iloc[-31] - 1) * 100
+        r = series["realized_price"]; ch = (r.iloc[-1] / r.asof(r.index[-1] - pd.Timedelta(days=30)) - 1) * 100
         if abs(ch) > 1: e(ch > 0, "Holders", f"Realised price has {'risen' if ch > 0 else 'fallen'} {abs(ch):.1f}% in 30 days: {'new money is coming in' if ch > 0 else 'holders are still selling at a loss'}.")
     w = g("rsi_w")
     if w is not None and (w < 35 or w > 75): e(w < 35, "Momentum", f"Weekly RSI is {w:.0f}, {'washed out' if w < 35 else 'overheated'}.")
     m30 = (p / price.iloc[-31] - 1) * 100; e(m30 > 0, "Momentum", f"Price is {abs(m30):.0f}% {'higher' if m30 > 0 else 'lower'} than 30 days ago.")
     macro = 0
-    for k, n, good_up, t in (("net_liquidity", 13, True, "Net dollar liquidity"), ("dollar", 63, False, "The broad dollar"), ("real10y", 63, False, "The 10-year real yield"), ("hy_spread", 63, False, "The high-yield credit spread"), ("stablecoins", 90, True, "Stablecoin supply")):
-        if g(k) is None or len(series[k]) <= n: continue
-        macro += 1; up = series[k].iloc[-1] > series[k].iloc[-1-n]; e(up == good_up, "Macro", f"{t} is {'higher' if up else 'lower'} than three months ago.")
+    for k, good_up, t in (("net_liquidity", True, "Net dollar liquidity"), ("dollar", False, "The broad dollar"), ("real10y", False, "The 10-year real yield"), ("hy_spread", False, "The high-yield credit spread"), ("stablecoins", True, "Stablecoin supply")):
+        if g(k) is None: continue
+        then = series[k].asof(series[k].index[-1] - pd.Timedelta(days=91))      # by date: these series update at different speeds
+        if pd.isna(then): continue
+        macro += 1; up = series[k].iloc[-1] > then; e(up == good_up, "Macro", f"{t} is {'higher' if up else 'lower'} than three months ago.")
     if macro < 3: missing.append("Macro and liquidity")
     if g("fear_greed") is not None:
         f = g("fear_greed")
