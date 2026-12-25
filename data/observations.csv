@@ -39,3 +39,5 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-25 03:46 UTC,2026-11-01,cpi,337.196,337.476,,down,98,ok,FRED,Drives what the Fed can do next.
 2026-12-25 03:46 UTC,2026-12-23,sp500,7378.44,7318.07,,up,87,ok,FRED,Risk appetite in the largest market.
 2026-12-25 03:46 UTC,2026-12-24,net_liquidity,5824.43,5823.865,$bn,up,24,ok,"FRED, computed here",Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets.
+2026-12-25 03:51 UTC,2026-12-25,open_interest,33612.8054,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-25 03:51 UTC,2026-12-25,dvol,63.14,63.02,,up,97,ok,Deribit,Price swings that options traders expect.
