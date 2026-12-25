@@ -10,3 +10,32 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-25 03:30 UTC,2026-12-24,vol30,87.298,85.5235,%,up,100,ok,"Binance close, computed here",How violent the market is now.
 2026-12-25 03:30 UTC,2026-12-24,mvrv,0.9949,0.9505,x,up,,ok,Explore21,"Below 1 the average coin is held at a loss. It has usually come late in bear markets, and price has usually fallen further first."
 2026-12-25 03:30 UTC,2026-12-24,mvrv_z,-0.008,-0.0781,,up,,ok,Explore21,"Same idea as MVRV, scaled by history. Around or below 0 is historically cheap."
+2026-12-25 03:46 UTC,2026-12-24,btc,49212.94,47067.71,$,up,30,ok,Binance,Everything else is judged against this.
+2026-12-25 03:46 UTC,2026-12-24,sma200,68568.7297,68639.325,$,down,49,ok,"Binance close, computed here",The usual line between long uptrends and downtrends.
+2026-12-25 03:46 UTC,2026-12-24,sma365,72046.1962,72151.4366,$,down,53,ok,"Binance close, computed here",CryptoQuant's dividing line between bull and bear markets.
+2026-12-25 03:46 UTC,2026-12-24,sma200w,68784.1028,68766.0293,$,up,100,ok,"Binance close, computed here","A long-run floor that has broken before, in 2022 and now."
+2026-12-25 03:46 UTC,2026-12-24,support_band,70162.447,70946.9,$,down,50,ok,"Binance close, computed here","Cowen's band: support in bull markets, resistance in bear markets."
+2026-12-25 03:46 UTC,2026-12-24,rsi_d,47.3132,41.2747,,up,39,ok,"Binance close, computed here",Momentum. Oversold can stay oversold in a downtrend.
+2026-12-25 03:46 UTC,2026-12-24,rsi_w,31.2359,27.2668,,up,4,ok,"Binance close, computed here","Slower momentum, fewer false alarms."
+2026-12-25 03:46 UTC,2026-12-24,drawdown,-60.5743,-62.2929,%,up,10,ok,"Binance close, computed here",Past cycle lows were 77% to 93% down on daily closes.
+2026-12-25 03:46 UTC,2026-12-24,vol30,87.2994,85.5245,%,up,100,ok,"Binance close, computed here",How violent the market is now.
+2026-12-25 03:46 UTC,2026-12-24,realized_price,49437.8199,49463.0135,$,down,64,ok,Explore21,Average on-chain cost of all coins. A falling value means holders are locking in losses.
+2026-12-25 03:46 UTC,2026-12-24,puell,0.5973,0.5332,x,up,2,ok,Explore21,Miner income against its yearly average. Low values mean miners are under pressure.
+2026-12-25 03:46 UTC,2026-12-25,fear_greed,15.0,13.0,/100,up,9,ok,Alternative.me,"Crowd mood. Extremes matter, the middle does not."
+2026-12-25 03:46 UTC,2026-12-25,funding,0.0021,0.0065,%,down,,ok,OKX,Cost of holding leveraged longs. Negative means shorts are paying.
+2026-12-25 03:46 UTC,2026-12-25,open_interest,33566.5005,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-25 03:46 UTC,2026-12-25,dvol,63.02,63.02,,flat,96,ok,Deribit,Price swings that options traders expect.
+2026-12-25 03:46 UTC,2026-12-25,stablecoins,278.786,278.2513,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-25 03:46 UTC,2026-12-22,fed_funds,4.14,4.14,%,flat,32,ok,FRED,The base price of money.
+2026-12-25 03:46 UTC,2026-12-22,us10y,5.02,5.02,%,flat,97,ok,FRED,Benchmark borrowing cost.
+2026-12-25 03:46 UTC,2026-12-22,real10y,2.86,2.87,%,down,98,ok,FRED,The return on safe assets after inflation. Rising is a headwind for Bitcoin.
+2026-12-25 03:46 UTC,2026-12-24,curve,0.19,0.17,pp,up,51,ok,FRED,"Below zero has often come before recessions, with long and variable lags."
+2026-12-25 03:46 UTC,2026-12-18,dollar,125.8799,125.7824,,up,90,ok,FRED,A stronger dollar tightens global financial conditions.
+2026-12-25 03:46 UTC,2026-12-23,hy_spread,3.55,3.58,pp,down,93,ok,FRED,Stress in risky company debt. A sharp rise is a warning for all risk assets.
+2026-12-25 03:46 UTC,2026-12-16,fed_assets,6749.679,6743.107,$bn,up,42,ok,FRED,Part of the net liquidity sum.
+2026-12-25 03:46 UTC,2026-12-16,tga,924.399,823.025,$bn,up,89,ok,FRED,Cash the Treasury holds outside markets. Rising drains liquidity.
+2026-12-25 03:46 UTC,2026-12-24,rrp,0.85,1.415,$bn,down,13,ok,FRED,Cash parked at the Fed.
+2026-12-25 03:46 UTC,2026-11-30,m2,23645.0,23656.4,$bn,down,100,ok,FRED,Money supply. Moves slowly and is reported with a long delay.
+2026-12-25 03:46 UTC,2026-11-01,cpi,337.196,337.476,,down,98,ok,FRED,Drives what the Fed can do next.
+2026-12-25 03:46 UTC,2026-12-23,sp500,7378.44,7318.07,,up,87,ok,FRED,Risk appetite in the largest market.
+2026-12-25 03:46 UTC,2026-12-24,net_liquidity,5824.43,5823.865,$bn,up,24,ok,"FRED, computed here",Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets.
