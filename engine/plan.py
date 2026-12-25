@@ -1,0 +1,203 @@
+"""The macro plan: Compass finds the bottom area, the four-year calendar finds the top area.
+
+Rules, decided at each daily close and carried out at the next close:
+  BUY   BTC Compass has 10+ buy votes (never during the selling season).
+  HOLD  through weak patches and hot signals. A weak patch is shown as a warning, not a sell.
+  SELL  in the last quarter of the top year (2013, 2017, 2021, 2025, 2029), when the weekly trend is
+        broken, or on 31 December at the latest.
+
+Two earlier versions are still simulated and logged so the live record can show which held up.
+"""
+import csv, io, os
+import numpy as np, pandas as pd
+from . import validate as V
+from .collect import ROOT, get
+
+COMPASS = "https://raw.githubusercontent.com/btccompass/btccompass.github.io/main/signal_history.csv"
+BUY_VOTES, SELL_VOTES = 10, 5
+RECORD_START = "2026-12-24"
+
+def update_compass():
+    """BTC Compass writes each row just after midnight UTC, so a row describes the day before its date."""
+    p = f"{ROOT}/data/history/compass.csv"; d = pd.read_csv(p, dtype={"date": str}).set_index("date")
+    live = pd.read_csv(io.StringIO(get(COMPASS).text), dtype={"date_utc": str}).drop_duplicates("date_utc", keep="last")
+    for _, r in live.iterrows():
+        day = str((pd.Timestamp(r["date_utc"]) - pd.Timedelta(days=1)).date())
+        if day not in d.index: d.loc[day] = [int(r["value"]), int(r["risk"]), "live"]
+    d.sort_index().to_csv(p); return "ok"
+
+def season(t):
+    """Four-year calendar. 'midterm' is the US election cycle; lows have clustered Nov to Jan, tops Oct to Dec."""
+    y, m = t.year, t.month; k = y % 4
+    if (k == 2 and m >= 11) or (k == 3 and m == 1): n = "bottoming"
+    elif k == 1 and m >= 10: n = "topping"
+    elif k == 2: n = "falling"
+    else: n = "climbing"
+    return n
+
+def time_out(index):
+    """The time version stays out from November after a US presidential election until the following October."""
+    y, m = index.year % 4, index.month
+    return pd.Series(((y == 1) & (m >= 11)) | ((y == 2) & (m < 10)), index)
+
+def load():
+    d = V.load(); s = pd.read_csv(f"{ROOT}/data/history/compass.csv", parse_dates=["date"]).set_index("date")
+    c = d.close.loc[s.index[0]:]; votes = s[["value", "risk"]].reindex(c.index).ffill()
+    wk = d.close.resample("W").last(); band = pd.concat([wk.rolling(20).mean(), wk.ewm(span=21, adjust=False).mean()], axis=1)
+    hi = band.max(axis=1).reindex(d.index, method="ffill"); lo = band.min(axis=1).reindex(d.index, method="ffill")
+    up = V.latch(d.close > hi, d.close < lo).reindex(c.index)
+    return c, votes, up, hi.reindex(c.index), lo.reindex(c.index), s
+
+def selling_season(t): return t.year % 4 == 1 and t.month >= 10
+
+def simulate(c, votes, up):
+    P, val, risk, T, ix = c.values, votes.value.values, votes.risk.values, up.values, c.index
+    pend = None; own = hot = False; trades = []; owned = np.zeros(len(P)); patches = []; patch = None; high = 0.0
+    for i, t in enumerate(ix):
+        if pend == "sell" and own:
+            own = False; trades.append(dict(i=i, side="sell"))
+            if patch: patch["end"] = i; patches.append(patch); patch = None
+        elif pend == "buy" and not own: own, hot = True, False; trades.append(dict(i=i, side="buy"))
+        pend = None; season_ = selling_season(t)
+        if patch and (P[i] > patch["high"] or val[i] >= BUY_VOTES): patch["end"] = i; patches.append(patch); patch = None
+        if own:
+            if val[i] >= BUY_VOTES: hot = False
+            elif risk[i] >= SELL_VOTES: hot = True
+            if season_ and (T[i] == 0 or (t.month, t.day) == (12, 31)): pend = "sell"
+            elif hot and not season_ and not patch and i and T[i] == 0 and T[i - 1] == 1: patch = dict(start=i, high=high)
+        elif val[i] >= BUY_VOTES and not season_: pend = "buy"
+        high = max(high, P[i]); owned[i] = own
+    return pd.Series(owned, ix), trades, pend, hot, patches, patch
+
+def simulate_compass(c, votes):
+    """BTC Compass's own strategy: buy at 10+ buy votes, keep until 5+ sell votes, then stay out until the next buy."""
+    buy = votes.value >= BUY_VOTES; want = V.latch(buy, (votes.risk >= SELL_VOTES) & ~buy); own = want.shift(1).fillna(0)
+    step = own.diff().fillna(own.iloc[0]); trades = [dict(i=i, side="buy" if x > 0 else "sell") for i, x in enumerate(step.values) if x]
+    now = "Buy" if buy.iloc[-1] else "Sell" if votes.risk.iloc[-1] >= SELL_VOTES else "Hold, stop buying" if want.iloc[-1] else "Stay out"
+    return own, trades, now
+
+def simulate_trend(c, votes, up):
+    """Earlier version: sell when the trend breaks after a hot market, rebuy on a new high."""
+    P, val, risk, T = c.values, votes.value.values, votes.risk.values, up.values
+    pend = None; own = False; hot = False; kind = None; peak = 0.0; trades = []; owned = np.zeros(len(P)); hots = np.zeros(len(P), bool)
+    for i in range(len(P)):
+        if pend == "sell" and own:
+            own = False; trades.append(dict(i=i, side="sell")); 
+        elif pend in ("buy", "rebuy") and not own:
+            own, kind, hot, peak = True, pend, False, P[i]; trades.append(dict(i=i, side=pend))
+        pend = None; buy = val[i] >= BUY_VOTES
+        if own:
+            peak = max(peak, P[i])
+            if buy: hot = False
+            else:
+                hot = hot or risk[i] >= SELL_VOTES
+                if T[i] == 0 and (hot or kind == "rebuy"): pend = "sell"
+        elif buy: pend = "buy"
+        elif trades and T[i] == 1 and P[i] > peak: pend = "rebuy"
+        owned[i] = own; hots[i] = own and hot
+    return pd.Series(owned, c.index), trades, pend, bool(hots[-1]), peak
+
+def curve(c, owned):
+    """Value of 1 unit. `owned` is the position held after each close; a change costs one fee."""
+    h = owned.shift(1).fillna(0); net = (1 + h * c.pct_change().fillna(0)) * (1 - owned.diff().abs().fillna(owned.iloc[0]) * V.COST)
+    return net.cumprod()
+
+def stats(e, a):
+    e = e.loc[a:]; y = (e.index[-1] - e.index[0]).days / 365.25
+    return dict(since=str(e.index[0].date()), per_year_pct=round(((e.iloc[-1] / e.iloc[0]) ** (1 / y) - 1) * 100), worst_fall_pct=round(-(e / e.cummax() - 1).min() * 100))
+
+GROUPS = [("What holders paid", [("mvrv", "MVRV", "{:.2f}", 1, 2.5, "Price against the average holder's cost"), ("nupl", "NUPL", "{:.2f}", 0, .7, "Share of the market sitting in profit"), ("puell", "Puell Multiple", "{:.2f}", .5, 2.2, "Miner income against its yearly average")]),
+ ("Price against its past", [("mayer", "Mayer Multiple", "{:.2f}", .8, 2.2, "Price against its 200-day average"), ("wma200", "200-week average", "{:+.0f}%", 0, 200, "Distance above or below the 200-week average"), ("ma2y", "2-year average", "{:.2f}x", 1, 5, "Price against its two-year average"), ("ahr999", "Ahr999", "{:.2f}", .45, 4, "Price against its long-run growth line")]),
+ ("Momentum", [("rsi_d", "RSI, 14 days", "{:.0f}", 30, 75, "Speed of recent moves"), ("rsi_w", "RSI, 14 weeks", "{:.0f}", 35, 80, "The same, slower"), ("pi", "Pi Cycle", "{:.2f}", .75, 1, "Two averages that crossed near past tops")]),
+ ("The wider crypto market", [("dom", "Bitcoin dominance", "{:.0f}%", -58, -42, "Bitcoin's share of all crypto"), ("alt", "Altcoin season", "{:.0f}%", 25, 75, "Share of big coins beating Bitcoin"), ("cbbi", "CBBI", "{:.0f}", 25, 85, "A blend of other cycle measures"), ("spx", "Against the S&P 500", "{:+.0f}%", -20, 50, "90-day return minus the stock market's")]),
+ ("Mood and money", [("fng", "Fear & Greed", "{:.0f}", 25, 75, "Crowd mood, 0 is extreme fear"), ("m2", "US money supply", "{:+.1f}%", -5, 0, "Growth over a year"), ("dxy", "US dollar", "{:.2f}", 1, 1.03, "Against its 50-day average")])]
+
+def indicators(row):
+    """Compass's own thresholds. Negative limits mean higher is better (dominance, money supply)."""
+    out = []
+    for g, items in GROUPS:
+        rows = []
+        for k, name, f, lo, hi, what in items:
+            try: x = float(row[k])
+            except (KeyError, TypeError, ValueError): x = float("nan")
+            if x != x: rows.append(dict(name=name, what=what, value="No data", vote="none")); continue
+            if k == "dom": vote = "cheap" if x > 58 else "risky" if x < 42 else "neutral"
+            elif k == "m2": vote = "cheap" if x > 5 else "risky" if x < 0 else "neutral"
+            elif k == "pi": vote = "cheap" if x < lo else "risky" if x >= hi else "neutral"
+            else: vote = "cheap" if x < lo else "risky" if x > hi else "neutral"
+            rows.append(dict(name=name, what=what, value=f.format(x), vote=vote))
+        out.append(dict(group=g, items=rows))
+    return out
+
+def next_dates(t):
+    """The next (or current) bottom season, and the next (or current) selling season."""
+    y = t.year
+    while not (y % 4 == 1 and t <= pd.Timestamp(y, 12, 31)): y += 1
+    return dict(selling_start=f"{y}-10-01", selling_end=f"{y}-12-31", cycle_start=f"{y-3}-11-01", cycle_end=f"{y+1}-10-31")
+
+def build(now):
+    c, votes, up, hi, lo, raw = load(); own, trades, pend, hot, patches, patch = simulate(c, votes, up)
+    t, p = c.index[-1], float(c.iloc[-1]); val, risk = int(votes.value.iloc[-1]), int(votes.risk.iloc[-1]); trend = bool(up.iloc[-1])
+    seen = raw.index[raw.index <= t][-1]; age = (t - seen).days; holding = bool(own.iloc[-1]); dt = lambda i: str(c.index[i].date()); px = lambda i: round(float(c.iloc[i]), 2)
+    def table(ts):
+      T = []; entry = None
+      for x in ts:
+        i = x["i"]; r = dict(date=dt(i), side=x["side"], price=px(i))
+        if x["side"] == "sell":
+            top = c.iloc[entry:min(i + 366, len(c))].max(); r.update(result_pct=round((c.iloc[i] / c.iloc[entry] - 1) * 100), of_top_pct=round(c.iloc[i] / top * 100))
+        else:
+            entry = i; f = c.iloc[i:i + 366]; r.update(fell_further_pct=round(-(f.min() / c.iloc[i] - 1) * 100), days_to_low=int((f.idxmin() - c.index[i]).days), complete=len(f) == 366)
+        T.append(r)
+      return T
+    T = table(trades); oc, tc, cnow = simulate_compass(c, votes); TC = table(tc)
+    def pat(q):
+        e = q.get("end", len(c) - 1); f = c.iloc[q["start"]:e + 1]
+        return dict(start=dt(q["start"]), end=dt(e) if "end" in q else None, price=px(q["start"]), fell_further_pct=round(-(f.min() / f.iloc[0] - 1) * 100), days=int((c.index[e] - c.index[q["start"]]).days))
+    W = [pat(q) for q in patches]; now_patch = pat(patch) if patch else None; usd = lambda v: f"${v:,.0f}"; nd = next_dates(t); year = nd["selling_start"][:4]
+    past = [x for x in T if x["side"] == "buy" and x["complete"]]; se = season(t); m = lambda v: usd(v)
+    if pend == "buy": stage, head, sub = "buy_signal", "Compass says buy", "Bitcoin is cheap by 10 or more measures. The plan buys at the next daily close."
+    elif pend == "sell": stage, head, sub = "sell_signal", "Time to sell", "It is the selling season and the rule has been met. The plan sells at the next daily close."
+    elif holding and selling_season(t): stage, head, sub = "selling_season", "Selling season", f"The plan sells before the year ends: when the weekly trend breaks (a close below {m(lo.iloc[-1])}), or on 31 December."
+    elif holding and val >= BUY_VOTES: stage, head, sub = "buy_zone", "Buy zone", "Compass says Bitcoin is cheap" + (", and this is the season when past cycles hit bottom." if se == "bottoming" else ".")
+    elif holding and now_patch: stage, head, sub = "weak_patch", "Weak patch", "The plan keeps holding. It does not sell outside the selling season."
+    elif holding: stage, head, sub = "hold", "Hold", f"The buy zone has passed. The plan holds until the last quarter of {year}."
+    else: stage, head, sub = "wait", "Wait in cash", "The plan has sold and waits for Compass to say Bitcoin is cheap again."
+    warn = None
+    if stage in ("buy_zone", "buy_signal") and past:
+        w = [x["fell_further_pct"] for x in past]; warn = f"This is where the plan is weakest. After its {len(past)} earlier buys, Bitcoin fell another {min(w)}% to {max(w)}% before recovering."
+    elif now_patch:
+        warn = f"This has happened {len(W)} times before" + (", and each time Bitcoin later made a new high" if all(c.iloc[q["start"]:].max() > q["high"] for q in patches) else "") + f". It first fell as much as {max(x['fell_further_pct'] for x in W)}% further. If a top ever comes early, it will look like this too."
+    elif stage == "selling_season": g = [x["of_top_pct"] for x in T if x["side"] == "sell"]; warn = f"The plan has sold at anywhere from {min(g)}% to {max(g)}% of the top price. It aims for the top area, not the top day."
+    if age > 2: warn = f"BTC Compass has not updated for {age} days, so its votes are old." + (f" {warn}" if warn else "")
+    nxt = []
+    if holding and val >= BUY_VOTES: nxt.append(dict(when=f"Compass drops below {BUY_VOTES} buy votes", then="The buy zone ends. The plan keeps holding."))
+    if holding and not trend: nxt.append(dict(when=f"A close above {m(hi.iloc[-1])}", then="The weekly trend turns up, a first sign that the low is in."))
+    if holding and not selling_season(t): nxt.append(dict(when=f"October to December {year}", then="The plan sells."))
+    if not holding: nxt.append(dict(when=f"Compass reaches {BUY_VOTES} buy votes (now {val})", then="The plan buys."))
+    ot, ttr, *_ = simulate_trend(c, votes, up); alt = ot.where(~time_out(c.index), 0.0)
+    E = dict(plan=curve(c, own), compass=curve(c, oc), trend_plan=curve(c, ot), trend_plan_time=curve(c, alt), hold=curve(c, own * 0 + 1)); first = c.index[trades[0]["i"]]; since = pd.Timestamp(RECORD_START)
+    k = lambda q: round(float(q.iloc[-1] / q.loc[since] * 100), 2) if since in q.index else None
+    try:
+        live = pd.read_csv(io.StringIO(get(COMPASS).text)).iloc[-1]; ind = indicators(live); ind_date = str(live["date_utc"])
+    except Exception: ind, ind_date = None, None
+    names = dict(plan="Our macro plan", compass="Compass on its own", hold="Buying once and holding", trend_plan="Earlier version: sell on trend breaks, rebuy on new highs", trend_plan_time="Earlier version plus calendar exit")
+    return dict(updated=now.strftime("%Y-%m-%d %H:%M UTC"), as_of=str(t.date()), price=p, stage=stage, headline=head, detail=sub, warning=warn, next=nxt,
+        compass=dict(buy_votes=val, sell_votes=risk, as_of=str(seen.date()), buy_needed=BUY_VOTES, sell_needed=SELL_VOTES, indicators=ind, indicators_date=ind_date),
+        position=dict(owns=holding, since=T[-1]["date"], price=T[-1]["price"], change_pct=round((p / T[-1]["price"] - 1) * 100, 1)),
+        trend=dict(up=trend, turns_up_above=round(float(hi.iloc[-1])), breaks_below=round(float(lo.iloc[-1]))),
+        time=dict(season=se, **nd), trades=T, compass_plan=dict(says=cnow, owns=bool(oc.iloc[-1]), since=TC[-1]["date"], price=TC[-1]["price"], trades=TC), weak_patches=W, weak_patch_now=now_patch,
+        tested=[dict(id=n, name=names[n], full=stats(q, first), since_2015=stats(q, "2015-01-01")) for n, q in E.items()],
+        record=dict(start=RECORD_START, days=int((t - since).days), **{n: k(q) for n, q in E.items()}),
+        chart=dict(start=str(c.index[0].date()), close=[float(f"{x:.5g}") for x in c.values], own="".join("1" if x else "0" for x in own.values), own_compass="".join("1" if x else "0" for x in oc.values)))
+
+def log(o):
+    """One line a day, never rewritten. This is the live record."""
+    p = f"{ROOT}/data/plan_log.csv"; new = not os.path.exists(p)
+    if not new:
+        with open(p, encoding="utf-8") as f:
+            if o["as_of"] in {r["date"] for r in csv.DictReader(f)}: return False
+    with open(p, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new: w.writerow(["date", "price", "stage", "owns", "buy_votes", "sell_votes", "trend_up", "season", "plan_index", "compass_index", "trend_plan_index", "trend_plan_time_index", "hold_index", "written"])
+        r = o["record"]; w.writerow([o["as_of"], o["price"], o["stage"], int(o["position"]["owns"]), o["compass"]["buy_votes"], o["compass"]["sell_votes"], int(o["trend"]["up"]), o["time"]["season"], r["plan"], r["compass"], r["trend_plan"], r["trend_plan_time"], r["hold"], o["updated"]])
+    return True
