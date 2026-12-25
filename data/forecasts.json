@@ -1,0 +1,244 @@
+[
+ {
+  "id": "SF-001",
+  "who": "Signal Foundry",
+  "who_type": "us",
+  "made": "2026-12-24",
+  "forecast": "Bitcoin will not close above its 200-day average (about $68,600 today) before 31 January 2027",
+  "due": "2027-01-31",
+  "rule": {
+   "type": "stays_below",
+   "level": 68569
+  },
+  "confidence": "Medium",
+  "basis": "Five earlier times MVRV fell below 1 (2011, 2014, 2018, 2020, 2022). Price then fell a further 0% to 58% at worst within a year, and took 48 to 268 days to close back above the 200-day average. The quickest was 48 days, in the 2020 crash. MVRV first fell below 1 around 4 December 2026 (estimated).",
+  "source": "data/strategies.json, mvrv_below_1_episodes",
+  "status": "open",
+  "resolved": null,
+  "outcome": null,
+  "invalidation": "A daily close above $68,569"
+ },
+ {
+  "id": "SF-002",
+  "who": "Signal Foundry",
+  "who_type": "us",
+  "made": "2026-12-24",
+  "forecast": "Bitcoin will close above $68,569 at least once by 31 December 2027",
+  "due": "2027-12-31",
+  "rule": {
+   "type": "close_above",
+   "level": 68569
+  },
+  "confidence": "Medium",
+  "basis": "Five earlier times MVRV fell below 1 (2011, 2014, 2018, 2020, 2022). Price then fell a further 0% to 58% at worst within a year, and took 48 to 268 days to close back above the 200-day average. All five were back above the average within nine months. The level is fixed at today's average, which is still falling.",
+  "source": "data/strategies.json, mvrv_below_1_episodes",
+  "status": "open",
+  "resolved": null,
+  "outcome": null,
+  "invalidation": "None; judged at the due date"
+ },
+ {
+  "id": "SF-003",
+  "who": "Signal Foundry",
+  "who_type": "us",
+  "made": "2026-12-24",
+  "forecast": "Bitcoin will close below $43,079, the 5 December low, by 30 June 2027",
+  "due": "2027-06-30",
+  "rule": {
+   "type": "close_below",
+   "level": 43079
+  },
+  "confidence": "Low",
+  "basis": "Four of five earlier episodes kept making lower lows for 26 to 149 days after MVRV first fell below 1. The 5 December low came after about one day, and only 2020 bottomed that fast. December 2026 may be another 2020, so confidence is low.",
+  "source": "data/strategies.json, mvrv_below_1_episodes",
+  "status": "open",
+  "resolved": null,
+  "outcome": null,
+  "invalidation": "A daily close above the 200-day average first would weaken it"
+ },
+ {
+  "id": "A-01",
+  "who": "Arthur Hayes",
+  "who_type": "analyst",
+  "made": "2025-11-29",
+  "forecast": "Bitcoin at $200,000 to $250,000 by the end of 2025",
+  "due": "2025-12-31",
+  "rule": {
+   "type": "close_above",
+   "level": 200000
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://beincrypto.com/arthur-hayes-bitcoin-price-prediction-year-end",
+  "status": "wrong",
+  "resolved": "2025-12-31",
+  "outcome": "Never happened. Closes ranged from $85,434 to $93,609."
+ },
+ {
+  "id": "A-02",
+  "who": "Arthur Hayes",
+  "who_type": "analyst",
+  "made": "2025-12-20",
+  "forecast": "Bitcoin at $200,000 by March 2026",
+  "due": "2026-03-31",
+  "rule": {
+   "type": "close_above",
+   "level": 200000
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://finance.yahoo.com/news/bitcoin-price-hit-200-000-174625105.html",
+  "status": "wrong",
+  "resolved": "2026-03-31",
+  "outcome": "Never happened. Closes ranged from $63,495 to $97,044.",
+  "note": "Exact publication day not confirmed; December 2025."
+ },
+ {
+  "id": "A-03",
+  "who": "Arthur Hayes",
+  "who_type": "analyst",
+  "made": "2025-11-29",
+  "forecast": "About $80,000 was the cycle bottom",
+  "due": "2026-12-31",
+  "rule": {
+   "type": "stays_above",
+   "level": 80000
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://beincrypto.com/arthur-hayes-bitcoin-price-prediction-year-end",
+  "status": "wrong",
+  "resolved": "2026-01-31",
+  "outcome": "Closed at $78,702 on 2026-01-31."
+ },
+ {
+  "id": "A-04",
+  "who": "Raoul Pal",
+  "who_type": "analyst",
+  "made": "2025-12-23",
+  "forecast": "The market has probably hit its final low (Bitcoin near $87,500 that day)",
+  "due": "2026-12-31",
+  "rule": {
+   "type": "stays_above",
+   "level": 80000
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://www.webull.ca/zh/news-detail/14076643960456192",
+  "status": "wrong",
+  "resolved": "2026-01-31",
+  "outcome": "Closed at $78,702 on 2026-01-31.",
+  "note": "Pal gave no price. We score it wrong only on a close below $80,000, which is generous to him."
+ },
+ {
+  "id": "A-05",
+  "who": "CryptoQuant",
+  "who_type": "analyst",
+  "made": "2025-12-19",
+  "forecast": "Downside risk to $70,000",
+  "due": "2026-06-30",
+  "rule": {
+   "type": "close_below",
+   "level": 70000.01
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://www.theblock.co/post/383407/cryptoquant-bitcoin-bear-market",
+  "status": "correct",
+  "resolved": "2026-02-05",
+  "outcome": "Closed at $63,495 on 2026-02-05."
+ },
+ {
+  "id": "A-06",
+  "who": "CryptoQuant (Julio Moreno)",
+  "who_type": "analyst",
+  "made": "2026-01-02",
+  "forecast": "A bear-market low between $56,000 and $60,000",
+  "due": "2026-12-31",
+  "rule": {
+   "type": "stays_above",
+   "level": 56000
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://finance.yahoo.com/news/bitcoin-may-already-two-months-044655680.html",
+  "status": "wrong",
+  "resolved": "2026-12-03",
+  "outcome": "Closed at $52,853 on 2026-12-03.",
+  "note": "Exact publication day not confirmed; early January 2026. Direction was right; the floor was too high."
+ },
+ {
+  "id": "A-07",
+  "who": "Michael Terpin",
+  "who_type": "analyst",
+  "made": "2026-01-01",
+  "forecast": "A cycle low around $60,000 in Q4 2026",
+  "due": "2026-12-31",
+  "rule": {
+   "type": "stays_above",
+   "level": 54000
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://www.mexc.com/news/386502",
+  "status": "wrong",
+  "resolved": "2026-12-03",
+  "outcome": "Closed at $52,853 on 2026-12-03.",
+  "note": "Scored wrong if price closes more than 10% below $60,000. The timing was right."
+ },
+ {
+  "id": "A-08",
+  "who": "Michael Terpin",
+  "who_type": "analyst",
+  "made": "2026-08-04",
+  "forecast": "Bitcoin falls to about $43,500",
+  "due": "2026-12-31",
+  "rule": {
+   "type": "close_below",
+   "level": 43500.01
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://cointelegraph.com/magazine/bitcoin-to-go-down-into-the-40s-before-next-bull-run-michael-terpin",
+  "status": "correct",
+  "resolved": "2026-12-05",
+  "outcome": "Closed at $43,079 on 2026-12-05.",
+  "note": "Made with Bitcoin near $64,000."
+ },
+ {
+  "id": "A-09",
+  "who": "Willy Woo",
+  "who_type": "analyst",
+  "made": "2026-02-27",
+  "forecast": "Bitcoin falls to around $45,000",
+  "due": "2026-12-31",
+  "rule": {
+   "type": "close_below",
+   "level": 45000.01
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://forklog.com/en/news/willy-woo-doubts-bitcoin-reversal-by-year-end",
+  "status": "correct",
+  "resolved": "2026-12-05",
+  "outcome": "Closed at $43,079 on 2026-12-05."
+ },
+ {
+  "id": "A-10",
+  "who": "Benjamin Cowen",
+  "who_type": "analyst",
+  "made": "2026-03-06",
+  "forecast": "No new all-time high in 2026",
+  "due": "2026-12-31",
+  "rule": {
+   "type": "stays_below",
+   "level": 124824.45
+  },
+  "confidence": null,
+  "basis": null,
+  "source": "https://cointelegraph.com/magazine/bitcoin-four-year-cycle-dead-debate-bear-market-2026-benjamin-cowen",
+  "status": "open",
+  "resolved": null,
+  "outcome": null
+ }
+]
