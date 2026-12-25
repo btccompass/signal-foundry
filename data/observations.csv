@@ -41,3 +41,7 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-25 03:46 UTC,2026-12-24,net_liquidity,5824.43,5823.865,$bn,up,24,ok,"FRED, computed here",Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets.
 2026-12-25 03:51 UTC,2026-12-25,open_interest,33612.8054,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-25 03:51 UTC,2026-12-25,dvol,63.14,63.02,,up,97,ok,Deribit,Price swings that options traders expect.
+2026-12-25 04:49 UTC,2026-12-20,support_band,70946.9,71803.25,$,down,52,ok,"Binance close, computed here","Cowen's band: support in bull markets, resistance in bear markets."
+2026-12-25 04:49 UTC,2026-12-25,open_interest,33695.8567,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-25 04:49 UTC,2026-12-25,dvol,63.46,63.02,,up,97,ok,Deribit,Price swings that options traders expect.
+2026-12-25 04:49 UTC,2026-12-25,stablecoins,278.7966,278.2513,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
