@@ -1,5 +1,6 @@
 import json, os, shutil, sys, tempfile, unittest
 import numpy as np, pandas as pd
+os.environ.pop("GITHUB_STEP_SUMMARY", None)          # simulated results must never appear in the real run report
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 from engine import collect, intel, validate
 
