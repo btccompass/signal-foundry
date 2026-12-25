@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24",
+ "updated": "2026-12-25",
  "how_to_use": "Kinds: established, hypothesis, interpretation, opinion. Researcher profiles record opinions; hypotheses record our tests of them.",
  "researchers": [
   {
@@ -11,7 +11,7 @@
     "Proprietary on-chain risk score, 0 to 1",
     "Year-to-date return against past US midterm years"
    ],
-   "market_cycles": "Top in Q4 of the post-election year, low about a year later.",
+   "market_cycles": "Top in Q4 of the post-election year, low about a year later. Says lows usually land between November and January, and that midterm years have three soft patches: February, summer and Q4.",
    "buying": "Below 0.1 on his on-chain risk score he sees bottoming as begun. Reported to have bought below $46,000 in December 2026.",
    "selling": "Not found in the sources reviewed.",
    "position_sizing_and_risk": "Not found in the sources reviewed.",
@@ -25,14 +25,18 @@
    ],
    "limits_and_biases": "His risk score is proprietary, so it cannot be independently tested. Midterm-year statistics rest on three or four years.",
    "testable_hypotheses": [
-    "H-01"
+    "H-01",
+    "H-09"
    ],
    "sources": [
     "https://cointelegraph.com/magazine/bitcoin-four-year-cycle-dead-debate-bear-market-2026-benjamin-cowen",
     "https://beincrypto.com/benjamin-cowen-memo-q4-bitcoin-bottom/",
     "https://coinmarketcap.com/academy/article/bitcoin-bottoming-process-benjamin-cowen",
     "https://beincrypto.com/bitcoin-bear-market-bottom-benjamin-cowen-prediction",
-    "https://www.benzinga.com/node/64012299"
+    "https://www.benzinga.com/node/64012299",
+    "https://www.benzinga.com/node/64315812",
+    "https://www.benzinga.com/node/64095045",
+    "https://www.benzinga.com/crypto/cryptocurrency/26/12/63762406/format=auto"
    ]
   },
   {
@@ -320,6 +324,27 @@
    "result": "Supported, small sample",
    "evidence": "In all five earlier episodes the low held for the next year. Without the MVRV condition the signal is weaker: Bitcoin closed above the average from 19 August to 11 November 2026 and then broke to new lows.",
    "caveat": "Five cases, and the rule was chosen after seeing them. Signal Foundry is now testing it live."
+  },
+  {
+   "id": "H-09",
+   "claim": "Bitcoin follows the four-year US election calendar.",
+   "result": "Supported, small sample",
+   "evidence": "Midterm years 2014, 2018, 2022 and 2026 all fell. Of the 12 other years from 2011 to 2025, 11 rose. The last four tops came between October and December of the year after a presidential election.",
+   "caveat": "Three or four repeats, and the halving falls on almost the same calendar, so it is one clue and not two."
+  },
+  {
+   "id": "H-10",
+   "claim": "Buy when Compass says cheap, then sell only in the last quarter of the top year.",
+   "result": "Best of the versions tested",
+   "evidence": "From 2015: 92% a year with a worst fall of 61%, against 52% and 84% for holding. Selling a year earlier or a year later did worse than holding.",
+   "caveat": "Four trades, and the rule was chosen after seeing all four tops. It fails if a top comes at the wrong time."
+  },
+  {
+   "id": "H-11",
+   "claim": "Trend breaks before the top season are fake-outs.",
+   "result": "Supported, small sample",
+   "evidence": "Five weak patches since 2013. Bitcoin made a new high after every one, but first fell a further 11% to 42%.",
+   "caveat": "Five cases inside four cycles."
   }
  ],
  "notes": [
