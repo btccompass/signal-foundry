@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25 03:51 UTC",
+ "updated": "2026-12-25 04:49 UTC",
  "mode": "live",
  "thesis": {
   "stance": "Downtrend, historically cheap: possible bottom, not confirmed",
@@ -13,7 +13,7 @@
    "realised_price": 49438,
    "sma200": 68569,
    "sma365": 72046,
-   "support_band": 70162
+   "support_band": 70947
   },
   "evidence_for_upside": [
    {
@@ -40,19 +40,7 @@
   "evidence_for_downside": [
    {
     "area": "Trend",
-    "text": "Price is below its 200-day average ($68,569)."
-   },
-   {
-    "area": "Trend",
-    "text": "Price is below its 365-day average ($72,046)."
-   },
-   {
-    "area": "Trend",
-    "text": "The 200-day average is falling."
-   },
-   {
-    "area": "Trend",
-    "text": "Price is below the weekly support band ($70,162)."
+    "text": "Price is below its 200-day average ($68,569), its 365-day average ($72,046) and the weekly support band ($70,947). The 200-day average is falling."
    },
    {
     "area": "Holders",
@@ -109,19 +97,7 @@
     "against": [
      {
       "area": "Trend",
-      "text": "Price is below its 200-day average ($68,569)."
-     },
-     {
-      "area": "Trend",
-      "text": "Price is below its 365-day average ($72,046)."
-     },
-     {
-      "area": "Trend",
-      "text": "The 200-day average is falling."
-     },
-     {
-      "area": "Trend",
-      "text": "Price is below the weekly support band ($70,162)."
+      "text": "Price is below its 200-day average ($68,569), its 365-day average ($72,046) and the weekly support band ($70,947). The 200-day average is falling."
      },
      {
       "area": "Holders",
@@ -156,7 +132,7 @@
     ],
     "confirm": [
      "A daily close above the 200-day average ($68,569) after MVRV has been below 1",
-     "A weekly close above the support band ($70,162)",
+     "A weekly close above the support band ($70,947)",
      "Realised price rising over 30 days"
     ],
     "invalid": [
@@ -181,19 +157,7 @@
      },
      {
       "area": "Trend",
-      "text": "Price is below its 200-day average ($68,569)."
-     },
-     {
-      "area": "Trend",
-      "text": "Price is below its 365-day average ($72,046)."
-     },
-     {
-      "area": "Trend",
-      "text": "The 200-day average is falling."
-     },
-     {
-      "area": "Trend",
-      "text": "Price is below the weekly support band ($70,162)."
+      "text": "Price is below its 200-day average ($68,569), its 365-day average ($72,046) and the weekly support band ($70,947). The 200-day average is falling."
      },
      {
       "area": "Holders",
@@ -224,19 +188,7 @@
     "support": [
      {
       "area": "Trend",
-      "text": "Price is below its 200-day average ($68,569)."
-     },
-     {
-      "area": "Trend",
-      "text": "Price is below its 365-day average ($72,046)."
-     },
-     {
-      "area": "Trend",
-      "text": "The 200-day average is falling."
-     },
-     {
-      "area": "Trend",
-      "text": "Price is below the weekly support band ($70,162)."
+      "text": "Price is below its 200-day average ($68,569), its 365-day average ($72,046) and the weekly support band ($70,947). The 200-day average is falling."
      },
      {
       "area": "Holders",
@@ -311,7 +263,7 @@
    "direction": "up",
    "percentile_4y": 30,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -327,7 +279,7 @@
    "direction": "down",
    "percentile_4y": 49,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -343,7 +295,7 @@
    "direction": "down",
    "percentile_4y": 53,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -359,7 +311,7 @@
    "direction": "up",
    "percentile_4y": 100,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -369,17 +321,17 @@
   "support_band": {
    "metric": "support_band",
    "label": "Weekly support band, upper edge",
-   "value": 70162.447,
+   "value": 70946.9,
    "unit": "$",
-   "previous": 70946.9,
+   "previous": 71803.25,
    "direction": "down",
-   "percentile_4y": 50,
-   "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "percentile_4y": 52,
+   "as_of": "2026-12-20",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
-   "age_days": 1,
+   "age_days": 5,
    "significance": "Cowen's band: support in bull markets, resistance in bear markets."
   },
   "rsi_d": {
@@ -391,7 +343,7 @@
    "direction": "up",
    "percentile_4y": 39,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -407,7 +359,7 @@
    "direction": "up",
    "percentile_4y": 4,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -423,7 +375,7 @@
    "direction": "up",
    "percentile_4y": 10,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -439,7 +391,7 @@
    "direction": "up",
    "percentile_4y": 100,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -455,7 +407,7 @@
    "direction": "up",
    "percentile_4y": 3,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
@@ -471,7 +423,7 @@
    "direction": "up",
    "percentile_4y": 3,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
@@ -487,7 +439,7 @@
    "direction": "down",
    "percentile_4y": 64,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
@@ -503,7 +455,7 @@
    "direction": "up",
    "percentile_4y": 2,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
@@ -519,7 +471,7 @@
    "direction": "up",
    "percentile_4y": 9,
    "as_of": "2026-12-25",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Alternative.me",
    "url": "https://alternative.me/crypto/fear-and-greed-index/",
    "quality": "ok",
@@ -535,7 +487,7 @@
    "direction": "down",
    "percentile_4y": null,
    "as_of": "2026-12-25",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "OKX",
    "url": "https://www.okx.com/",
    "quality": "ok",
@@ -545,13 +497,13 @@
   "open_interest": {
    "metric": "open_interest",
    "label": "Open interest (OKX perpetual)",
-   "value": 33612.8054,
+   "value": 33695.8567,
    "unit": "BTC",
    "previous": null,
    "direction": "flat",
    "percentile_4y": null,
    "as_of": "2026-12-25",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "OKX",
    "url": "https://www.okx.com/",
    "quality": "ok",
@@ -561,13 +513,13 @@
   "dvol": {
    "metric": "dvol",
    "label": "Implied volatility (DVOL)",
-   "value": 63.14,
+   "value": 63.46,
    "unit": "",
    "previous": 63.02,
    "direction": "up",
    "percentile_4y": 97,
    "as_of": "2026-12-25",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "Deribit",
    "url": "https://www.deribit.com/",
    "quality": "ok",
@@ -577,13 +529,13 @@
   "stablecoins": {
    "metric": "stablecoins",
    "label": "Stablecoin supply",
-   "value": 278.786,
+   "value": 278.7966,
    "unit": "$bn",
    "previous": 278.2513,
    "direction": "up",
    "percentile_4y": 68,
    "as_of": "2026-12-25",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "DefiLlama",
    "url": "https://defillama.com/stablecoins",
    "quality": "ok",
@@ -599,7 +551,7 @@
    "direction": "flat",
    "percentile_4y": 32,
    "as_of": "2026-12-22",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DFF",
    "quality": "ok",
@@ -615,7 +567,7 @@
    "direction": "flat",
    "percentile_4y": 97,
    "as_of": "2026-12-22",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DGS10",
    "quality": "ok",
@@ -631,7 +583,7 @@
    "direction": "down",
    "percentile_4y": 98,
    "as_of": "2026-12-22",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DFII10",
    "quality": "ok",
@@ -647,7 +599,7 @@
    "direction": "up",
    "percentile_4y": 51,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/T10Y2Y",
    "quality": "ok",
@@ -663,7 +615,7 @@
    "direction": "up",
    "percentile_4y": 90,
    "as_of": "2026-12-18",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DTWEXBGS",
    "quality": "ok",
@@ -679,7 +631,7 @@
    "direction": "down",
    "percentile_4y": 93,
    "as_of": "2026-12-23",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
    "quality": "ok",
@@ -695,7 +647,7 @@
    "direction": "up",
    "percentile_4y": 42,
    "as_of": "2026-12-16",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WALCL",
    "quality": "ok",
@@ -711,7 +663,7 @@
    "direction": "up",
    "percentile_4y": 89,
    "as_of": "2026-12-16",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WDTGAL",
    "quality": "ok",
@@ -727,7 +679,7 @@
    "direction": "down",
    "percentile_4y": 13,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/RRPONTSYD",
    "quality": "ok",
@@ -743,7 +695,7 @@
    "direction": "down",
    "percentile_4y": 100,
    "as_of": "2026-11-30",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WM2NS",
    "quality": "ok",
@@ -759,7 +711,7 @@
    "direction": "down",
    "percentile_4y": 98,
    "as_of": "2026-11-01",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/CPIAUCSL",
    "quality": "ok",
@@ -775,7 +727,7 @@
    "direction": "up",
    "percentile_4y": 87,
    "as_of": "2026-12-23",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/SP500",
    "quality": "ok",
@@ -791,7 +743,7 @@
    "direction": "up",
    "percentile_4y": 24,
    "as_of": "2026-12-24",
-   "collected": "2026-12-25 03:51 UTC",
+   "collected": "2026-12-25 04:49 UTC",
    "source": "FRED, computed here",
    "url": "https://fred.stlouisfed.org/",
    "quality": "ok",
@@ -822,7 +774,8 @@
   "cpi": "ok",
   "sp500": "ok",
   "net_liquidity": "ok",
-  "btc": "ok (binance)"
+  "btc": "ok (binance)",
+  "compass": "ok"
  },
  "headlines": [
   {
