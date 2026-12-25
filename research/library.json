@@ -1,0 +1,342 @@
+{
+ "updated": "2026-12-24",
+ "how_to_use": "Kinds: established, hypothesis, interpretation, opinion. Researcher profiles record opinions; hypotheses record our tests of them.",
+ "researchers": [
+  {
+   "researcher": "Benjamin Cowen (Into The Cryptoverse)",
+   "reviewed": "2026-12-24",
+   "philosophy": "The four-year cycle holds until the data breaks it. Compare this year with the same year of earlier cycles.",
+   "indicators": [
+    "20-week SMA and 21-week EMA support band",
+    "Proprietary on-chain risk score, 0 to 1",
+    "Year-to-date return against past US midterm years"
+   ],
+   "market_cycles": "Top in Q4 of the post-election year, low about a year later.",
+   "buying": "Below 0.1 on his on-chain risk score he sees bottoming as begun. Reported to have bought below $46,000 in December 2026.",
+   "selling": "Not found in the sources reviewed.",
+   "position_sizing_and_risk": "Not found in the sources reviewed.",
+   "macro_framework": "Tight money limits altcoins; an equity sell-off could drag Bitcoin lower.",
+   "forecasts_right": [
+    "No new all-time high in 2026 (open until 31 December, on track)",
+    "A Q4 2026 low near $44,000: the closing low so far is $43,079 on 5 December"
+   ],
+   "forecasts_wrong": [
+    "His base case was an October 2026 low. October was near a high; the low so far came in December."
+   ],
+   "limits_and_biases": "His risk score is proprietary, so it cannot be independently tested. Midterm-year statistics rest on three or four years.",
+   "testable_hypotheses": [
+    "H-01"
+   ],
+   "sources": [
+    "https://cointelegraph.com/magazine/bitcoin-four-year-cycle-dead-debate-bear-market-2026-benjamin-cowen",
+    "https://beincrypto.com/benjamin-cowen-memo-q4-bitcoin-bottom/",
+    "https://coinmarketcap.com/academy/article/bitcoin-bottoming-process-benjamin-cowen",
+    "https://beincrypto.com/bitcoin-bear-market-bottom-benjamin-cowen-prediction",
+    "https://www.benzinga.com/node/64012299"
+   ]
+  },
+  {
+   "researcher": "Michael Terpin",
+   "reviewed": "2026-12-24",
+   "philosophy": "Bitcoin moves through four seasons tied to the halving, with smaller gains and smaller losses each cycle.",
+   "indicators": [
+    "Time since halving",
+    "Drawdown from the peak",
+    "200-week average"
+   ],
+   "market_cycles": "Spring, summer, fall, winter. He puts the cycle nearer 46 months than 48.",
+   "buying": "Buy in 'winter', after forced selling and when headlines call Bitcoin dead.",
+   "selling": "Not found in the sources reviewed.",
+   "position_sizing_and_risk": "Not found in the sources reviewed.",
+   "macro_framework": "Hard assets benefit from currency debasement.",
+   "forecasts_right": [
+    "August 2026 call for about $43,500 with Bitcoin near $64,000"
+   ],
+   "forecasts_wrong": [
+    "January 2026 call for a low near $60,000",
+    "Expected a 3x cycle peak; by his own account it was barely 2x"
+   ],
+   "limits_and_biases": "His target moved from about $60,000 (January) to $42,000 (March) and $43,500 (August), so choosing one after the fact flatters him. Runs an investment firm and sells a book on this thesis.",
+   "testable_hypotheses": [
+    "H-02"
+   ],
+   "sources": [
+    "https://www.mexc.com/news/386502",
+    "https://cointelegraph.com/magazine/bitcoin-to-go-down-into-the-40s-before-next-bull-run-michael-terpin",
+    "https://www.techflowpost.com/en-US/article/30814",
+    "https://finance.yahoo.com/news/billionaire-godfather-blunt-warning-bitcoin-004001293.html"
+   ]
+  },
+  {
+   "researcher": "Willy Woo",
+   "reviewed": "2026-12-24",
+   "philosophy": "Follow the money: capital flowing into and out of the network leads the trend.",
+   "indicators": [
+    "Capital stored in the network",
+    "CVDD floor model",
+    "Spot and futures liquidity"
+   ],
+   "market_cycles": "Bear markets are confirmed by sustained capital outflows, which lag the top.",
+   "buying": "Not found in the sources reviewed.",
+   "selling": "Not found in the sources reviewed.",
+   "position_sizing_and_risk": "Not found in the sources reviewed.",
+   "macro_framework": "Warns that all past Bitcoin bear markets happened inside a global bull market in risk assets.",
+   "forecasts_right": [
+    "February 2026 call for a low around $45,000"
+   ],
+   "forecasts_wrong": [],
+   "limits_and_biases": "Core flow model is private. He states himself that the floor models rest on four bear markets. His end date for the bear market moved from Q4 2026 (said in February) to April 2027 (said in March, still open).",
+   "testable_hypotheses": [
+    "H-03"
+   ],
+   "sources": [
+    "https://forklog.com/en/news/willy-woo-doubts-bitcoin-reversal-by-year-end",
+    "https://www.livebitcoinnews.com/willy-woo-these-key-on-chain-models-pin-bitcoin-bottom-at-46k-54k/",
+    "https://finance.yahoo.com/markets/crypto/articles/tom-lee-predicted-crypto-winter-203114129.html"
+   ]
+  },
+  {
+   "researcher": "PlanB",
+   "reviewed": "2026-12-24",
+   "philosophy": "Scarcity drives value: price follows the stock-to-flow ratio.",
+   "indicators": [
+    "Stock-to-flow ratio"
+   ],
+   "market_cycles": "Each halving lifts fair value several times over.",
+   "buying": "Not found in the sources reviewed.",
+   "selling": "Not found in the sources reviewed.",
+   "position_sizing_and_risk": "Not found in the sources reviewed.",
+   "macro_framework": "None in the original model.",
+   "forecasts_right": [
+    "Fitted prices tracked closely through 2020 in our test"
+   ],
+   "forecasts_wrong": [
+    "Our re-fit to March 2019 data implies about $697,000 for the end of 2025; the actual close was about $87,500"
+   ],
+   "limits_and_biases": "Econometric critics showed the statistical basis (cointegration) does not hold. Supply is known in advance, so it cannot surprise the market.",
+   "testable_hypotheses": [
+    "H-04"
+   ],
+   "sources": [
+    "https://medium.com/burgercrypto-com/reviewing-modelling-bitcoins-value-with-scarcity-part-iii-the-fall-of-cointegration-ec5a8267098a",
+    "https://mises.org/mises-wire/critique-bitcoin-stock-flow-model",
+    "https://www.spark.money/research/bitcoin-stock-to-flow-model-post-mortem"
+   ]
+  },
+  {
+   "researcher": "Lyn Alden (study by Sam Callahan)",
+   "reviewed": "2026-12-24",
+   "philosophy": "Bitcoin is the asset most sensitive to global liquidity.",
+   "indicators": [
+    "Global M2 in dollars",
+    "MVRV Z-Score, to spot when the link breaks"
+   ],
+   "market_cycles": "Liquidity sets direction; extreme valuation causes temporary breaks.",
+   "buying": "Not found in the sources reviewed.",
+   "selling": "Not found in the sources reviewed.",
+   "position_sizing_and_risk": "The study recommends pairing liquidity with on-chain valuation.",
+   "macro_framework": "Global money supply measured in dollars, so dollar strength matters.",
+   "forecasts_right": [
+    "Study result: same direction as global M2 in 83% of 12-month periods, May 2013 to July 2024"
+   ],
+   "forecasts_wrong": [],
+   "limits_and_biases": "The 0.94 correlation compares two rising series, which overstates the link; the 12-month rolling figure was 0.51. Overlapping windows are not independent samples.",
+   "testable_hypotheses": [
+    "H-05"
+   ],
+   "sources": [
+    "https://cryptoslate.com/bitcoins-correlation-with-global-liquidity-outshines-gold-and-stocks/",
+    "https://benzinga.com/z/41030248"
+   ]
+  },
+  {
+   "researcher": "Raoul Pal",
+   "reviewed": "2026-12-24",
+   "philosophy": "The 'Everything Code': debt refinancing forces liquidity up, and liquidity drives crypto and tech.",
+   "indicators": [
+    "Global liquidity",
+    "ISM survey",
+    "Financial conditions, three-month lead"
+   ],
+   "market_cycles": "Argued debt maturities stretched the cycle from four years to five.",
+   "buying": "Buy and hold through setbacks.",
+   "selling": "Not found in the sources reviewed.",
+   "position_sizing_and_risk": "Not found in the sources reviewed.",
+   "macro_framework": "Liquidity explains most of Bitcoin's moves, by his estimate about 90%.",
+   "forecasts_right": [],
+   "forecasts_wrong": [
+    "December 2025: probably the 'final low'",
+    "A cycle peak around Q2 2026"
+   ],
+   "limits_and_biases": "The cycle length was changed when the four-year version stopped fitting. Runs a media and research business built on the thesis.",
+   "testable_hypotheses": [
+    "H-05"
+   ],
+   "sources": [
+    "https://www.webull.ca/zh/news-detail/14076643960456192",
+    "https://www.mexc.com/news/137009",
+    "https://www.tradingview.com/news/newsbtc:8475a7901094b:0-raoul-pal-bitcoin-could-hit-450-000-in-liquidity-driven-supercycle/"
+   ]
+  },
+  {
+   "researcher": "Arthur Hayes",
+   "reviewed": "2026-12-24",
+   "philosophy": "Bitcoin is a gauge of dollar liquidity.",
+   "indicators": [
+    "Fed balance sheet",
+    "Treasury cash balance and reverse repo",
+    "Bank lending"
+   ],
+   "market_cycles": "Liquidity turns, not halvings.",
+   "buying": "Adds risk when he expects liquidity to turn up.",
+   "selling": "Not found in the sources reviewed.",
+   "position_sizing_and_risk": "Openly says he is long and happy either way.",
+   "macro_framework": "US policy always ends in money creation.",
+   "forecasts_right": [],
+   "forecasts_wrong": [
+    "$200,000 to $250,000 by the end of 2025",
+    "$200,000 by March 2026",
+    "$80,000 as the cycle bottom"
+   ],
+   "limits_and_biases": "The framework may be useful while the price targets have been poor. He holds the assets he writes about.",
+   "testable_hypotheses": [
+    "H-05"
+   ],
+   "sources": [
+    "https://beincrypto.com/arthur-hayes-bitcoin-price-prediction-year-end",
+    "https://finance.yahoo.com/news/bitcoin-price-hit-200-000-174625105.html"
+   ]
+  },
+  {
+   "researcher": "Glassnode",
+   "reviewed": "2026-12-24",
+   "philosophy": "Measure what holders paid and whether they are in profit.",
+   "indicators": [
+    "MVRV and MVRV Z-Score",
+    "Long- and short-term holder split at 155 days",
+    "SOPR and NUPL"
+   ],
+   "market_cycles": "Cycle position is read from unrealised and realised profit.",
+   "buying": "Low or negative Z-Score has marked past lows.",
+   "selling": "High Z-Score has marked past tops.",
+   "position_sizing_and_risk": "Not found in the sources reviewed.",
+   "macro_framework": "Little; the focus is on-chain.",
+   "forecasts_right": [],
+   "forecasts_wrong": [],
+   "limits_and_biases": "Z-Score uses all history to date, so its scale drifts as Bitcoin grows. Glassnode sells separate point-in-time versions for backtesting because normal history can be revised.",
+   "testable_hypotheses": [
+    "H-06"
+   ],
+   "sources": [
+    "https://docs.glassnode.com/further-information/metric-guides/mvrv/mvrv-z-score",
+    "https://studio.glassnode.com/charts/market.MvrvZScorePit?a=BTC",
+    "https://docs.glassnode.com/further-information/metric-guides/mvrv/lth-mvrv"
+   ]
+  },
+  {
+   "researcher": "CryptoQuant",
+   "reviewed": "2026-12-24",
+   "philosophy": "Demand cycles, not halvings, drive the four-year cycle.",
+   "indicators": [
+    "Apparent demand growth",
+    "365-day average",
+    "Realised price",
+    "Exchange flows and miner reserves"
+   ],
+   "market_cycles": "A bear market starts when demand growth peaks and falls.",
+   "buying": "Realised price is the reference for bear-market lows.",
+   "selling": "Falling demand and a close below the 365-day average.",
+   "position_sizing_and_risk": "Not found in the sources reviewed.",
+   "macro_framework": "ETF and corporate treasury demand.",
+   "forecasts_right": [
+    "Called the bear market in December 2025, with risk to $70,000"
+   ],
+   "forecasts_wrong": [
+    "A $56,000 to $60,000 low: price closed at $52,853 on 3 December 2026 and later lower"
+   ],
+   "limits_and_biases": "Realised price moves. It was $56,000 when used as a target and is about $49,500 now.",
+   "testable_hypotheses": [
+    "H-07"
+   ],
+   "sources": [
+    "https://www.theblock.co/post/383407/cryptoquant-bitcoin-bear-market",
+    "https://finance.yahoo.com/news/bitcoin-may-already-two-months-044655680.html"
+   ]
+  }
+ ],
+ "hypotheses": [
+  {
+   "id": "H-01",
+   "claim": "Holding only above the weekly support band beats buying and holding.",
+   "result": "Supported so far",
+   "evidence": "2019 to 2026-12-24: 45.3% a year with a worst fall of 42.1%, against 38.3% and 76.7% for holding.",
+   "caveat": "The band was already popular, and it was among the better of eight rules tested."
+  },
+  {
+   "id": "H-02",
+   "claim": "Losses shrink each cycle.",
+   "result": "Supported",
+   "evidence": "Peak-to-low falls on daily closes: 92.7%, 84.5%, 83.8%, 76.7%, 65.5% so far.",
+   "caveat": "Five cycles, and the latest may not be finished."
+  },
+  {
+   "id": "H-03",
+   "claim": "On-chain floor models mark the low.",
+   "result": "Not tested",
+   "evidence": "CVDD needs coin-age data that is not in our free sources.",
+   "caveat": ""
+  },
+  {
+   "id": "H-04",
+   "claim": "Stock-to-flow predicts price.",
+   "result": "Rejected",
+   "evidence": "Fitted to March 2019 it explains 92% of past variation, but its score afterwards is -0.51. Below zero means worse than guessing the average.",
+   "caveat": "Our own re-fit, on daily data, not PlanB's exact published formula."
+  },
+  {
+   "id": "H-05",
+   "claim": "Global or dollar liquidity leads Bitcoin.",
+   "result": "Not tested",
+   "evidence": "Needs FRED history, which the daily run collects.",
+   "caveat": "Test on changes, not levels, with non-overlapping windows."
+  },
+  {
+   "id": "H-06",
+   "claim": "MVRV below 1 marks the low.",
+   "result": "Partly supported",
+   "evidence": "Five earlier episodes. Price was higher a year later in four, but first fell a further 0% to 58%. It marks a zone, not a day.",
+   "caveat": "Five cases."
+  },
+  {
+   "id": "H-07",
+   "claim": "The 365-day average separates bull from bear.",
+   "result": "Weakly supported",
+   "evidence": "2019 to 2026-12-24: 42.5% a year with a worst fall of 53.2%, against 38.3% and 76.7% for holding.",
+   "caveat": "The edge over holding is small enough to be luck."
+  },
+  {
+   "id": "H-08",
+   "claim": "After MVRV has been below 1, a close above the 200-day average confirms the low.",
+   "result": "Supported, small sample",
+   "evidence": "In all five earlier episodes the low held for the next year. Without the MVRV condition the signal is weaker: Bitcoin closed above the average from 19 August to 11 November 2026 and then broke to new lows.",
+   "caveat": "Five cases, and the rule was chosen after seeing them. Signal Foundry is now testing it live."
+  }
+ ],
+ "notes": [
+  {
+   "topic": "Macro transmission",
+   "kind": "established",
+   "text": "Rate, dollar and liquidity changes reach risk assets with variable lags, so the engine compares three-month changes and never treats one release as a signal."
+  },
+  {
+   "topic": "Data revisions",
+   "kind": "established",
+   "text": "On-chain history is recalculated as address labels improve. Backtests here use revised data and may look better than they would have in real time."
+  },
+  {
+   "topic": "Overlapping signals",
+   "kind": "established",
+   "text": "MVRV, Z-Score, NUPL and realised price are the same information in different forms. The thesis counts valuation once."
+  }
+ ]
+}
