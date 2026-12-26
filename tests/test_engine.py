@@ -46,6 +46,19 @@ class Plan(unittest.TestCase):
         c, v, up, *_ = plan.load(); r = plan.simulate(c, v, up); t = [(str(c.index[x["i"]].date()), x["side"]) for x in r[1] if c.index[x["i"]] < pd.Timestamp("2026-12-24")]
         self.assertEqual(t, [("2011-10-22", "buy"), ("2013-10-03", "sell"), ("2014-10-08", "buy"), ("2018-01-01", "sell"), ("2018-11-21", "buy"), ("2021-12-05", "sell"), ("2022-06-14", "buy"), ("2025-10-16", "sell"), ("2026-12-04", "buy")])
         self.assertEqual([c.index[p["start"]].year for p in r[4]][:5], [2013, 2019, 2021, 2024, 2025])
+    def short(self, price, own, avg=100.):
+        i = pd.date_range("2030-01-01", periods=len(price)); return plan.simulate_short(pd.Series(price, i, dtype=float), pd.Series(own, i, dtype=float), pd.Series(avg, i, dtype=float))
+    def test_short_waits_for_the_average_and_ends_with_the_buy(self):
+        out, cur, pend, armed = self.short([120, 120, 110, 95, 90, 70, 60, 65], [1, 0, 0, 0, 0, 0, 1, 1]); self.assertEqual([(q["i"], q["price"], q["end"], q["why"]) for q in out], [(4, 90, 6, "plan bought")]); self.assertIsNone(cur); self.assertFalse(armed)
+    def test_short_stop_and_only_one_a_cycle(self):
+        out, cur, *_ = self.short([120, 95, 90, 109, 112, 80, 70], [1, 0, 0, 0, 0, 0, 0]); self.assertEqual([(q["i"], q["end"], q["end_price"], q["why"]) for q in out], [(2, 4, 112, "stop")]); self.assertIsNone(cur)
+    def test_no_short_before_the_first_sell(self): self.assertEqual(self.short([90, 80, 70], [0, 0, 0])[:2], ([], None))
+    def test_short_history_and_no_lookahead(self):
+        c, v, up, *_ = plan.load(); f = validate.load().close; own = plan.simulate(c, v, up)[0]; go = lambda k: plan.simulate_short(c[:k], own[:k], f[:k].rolling(plan.SHORT_AVERAGE).mean())
+        full = go("2026-12-24"); self.assertEqual([str(c.index[q["i"]].date()) for q in full[0]], ["2014-02-08", "2018-01-23", "2021-12-06", "2025-10-17"]); self.assertTrue(all(q["end_price"] < q["price"] and q["why"] == "plan bought" for q in full[0]))
+        self.assertEqual(go("2018-06-30")[1]["i"], full[0][1]["i"]); h = plan.heat(f); pd.testing.assert_series_equal(plan.heat(f[:"2021-02-10"]).hot, h.hot[:"2021-02-10"], check_freq=False)
+    def test_short_money(self):
+        i = pd.date_range("2030-01-01", periods=2); g = plan.short_factor(pd.Series([100., 50.], i), [dict(i=0, price=100., end=1)]).prod(); self.assertAlmostEqual(g, 1 + plan.SHORT_SHARE * (.5 - 2 * validate.COST - .05 / 365.25), places=9)
     def test_compass_strategy(self):
         i = pd.date_range("2027-01-01", periods=6); v = pd.DataFrame([(10, 0), (3, 0), (0, 5), (0, 0), (0, 0), (10, 0)], i, ["value", "risk"])
         o, t, now = plan.simulate_compass(pd.Series(1.0, i), v); self.assertEqual([(x["i"], x["side"]) for x in t], [(1, "buy"), (3, "sell")]); self.assertEqual(now, "Buy")

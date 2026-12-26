@@ -2,7 +2,7 @@
 
 A daily macro view of Bitcoin: where it is in the four-year cycle, and what the plan does.
 
-**The plan:** buy when BTC Compass has 10 or more buy votes, hold through weak patches, sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029).
+**The plan:** buy when BTC Compass has 10 or more buy votes, hold through weak patches, sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029). After the sell, once a cycle, it shorts with a quarter of the cash when price closes below its 100-day average, and closes the short when it buys again.
 
 - `index.html`: the page
 - `run.py`, `engine/`: the daily job. `engine/plan.py` holds the plan's rules
@@ -13,6 +13,6 @@ A daily macro view of Bitcoin: where it is in the four-year cycle, and what the 
 - `drafts/`: posts for review. Nothing is posted automatically
 
 Compass votes come from the BTC Compass repository. If it stops, this page says so.
-The page shows only the plan, the chart, the worst drops and the indicators. Forecasts and research are still collected here but are not shown.
+The page shows only the plan, the chart, the short, the worst drops and the indicators. Forecasts and research are still collected here but are not shown.
 
 Research, not financial advice. Price and on-chain history to 23 May 2026 comes from Coin Metrics community data. Check its licence before any commercial use.
