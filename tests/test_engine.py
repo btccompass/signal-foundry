@@ -59,6 +59,12 @@ class Plan(unittest.TestCase):
         self.assertEqual(go("2018-06-30")[1]["i"], full[0][1]["i"]); h = plan.heat(f); pd.testing.assert_series_equal(plan.heat(f[:"2021-02-10"]).hot, h.hot[:"2021-02-10"], check_freq=False)
     def test_short_money(self):
         i = pd.date_range("2030-01-01", periods=2); g = plan.short_factor(pd.Series([100., 50.], i), [dict(i=0, price=100., end=1)]).prod(); self.assertAlmostEqual(g, 1 + plan.SHORT_SHARE * (.5 - 2 * validate.COST - .05 / 365.25), places=9)
+    def test_half_sell_history_and_no_lookahead(self):
+        c, v, up, *_ = plan.load(); f = validate.load().close; own = plan.simulate(c, v, up)[0]; go = lambda k: plan.simulate_trim(c[:k], own[:k], f[:k], plan.heat(f[:k]).hot)
+        full = go("2026-12-24")[0]; self.assertEqual([(str(c.index[q["i"]].date()), q["why"]) for q in full], [("2012-08-20", "new high"), ("2013-04-12", "oversold"), ("2017-07-11", "oversold"), ("2017-09-14", "new high"), ("2019-07-17", "oversold"), ("2021-04-22", "oversold"), ("2024-04-14", "oversold")])
+        self.assertEqual(go("2021-05-01")[1]["i"], full[5]["i"]); self.assertEqual(go("2021-04-21")[2], "sell")
+    def test_half_sell_money(self):
+        i = pd.date_range("2030-01-01", periods=2); c = pd.Series([100., 80.], i); g = plan.trim_factor(c, [dict(i=0, price=100., end=1, why="oversold")]).prod(); self.assertAlmostEqual(g, .5 + .5 * (1 - 2 * validate.COST) * 100 / 80, places=9)
     def test_compass_strategy(self):
         i = pd.date_range("2027-01-01", periods=6); v = pd.DataFrame([(10, 0), (3, 0), (0, 5), (0, 0), (0, 0), (10, 0)], i, ["value", "risk"])
         o, t, now = plan.simulate_compass(pd.Series(1.0, i), v); self.assertEqual([(x["i"], x["side"]) for x in t], [(1, "buy"), (3, "sell")]); self.assertEqual(now, "Buy")
