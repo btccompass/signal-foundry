@@ -47,3 +47,20 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-25 04:49 UTC,2026-12-25,stablecoins,278.7966,278.2513,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
 2026-12-25 05:02 UTC,2026-12-25,open_interest,33818.7574,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-25 05:02 UTC,2026-12-25,dvol,63.51,63.02,,up,97,ok,Deribit,Price swings that options traders expect.
+2026-12-26 01:21 UTC,2026-12-25,btc,49907.12,49212.94,$,up,30,ok,Binance,Everything else is judged against this.
+2026-12-26 01:21 UTC,2026-12-25,sma200,68502.8353,68568.7297,$,down,49,ok,"Binance close, computed here",The usual line between long uptrends and downtrends.
+2026-12-26 01:21 UTC,2026-12-25,sma365,71943.9382,72046.1962,$,down,53,ok,"Binance close, computed here",CryptoQuant's dividing line between bull and bear markets.
+2026-12-26 01:21 UTC,2026-12-25,sma200w,68803.1966,68784.1028,$,up,100,ok,"Binance close, computed here","A long-run floor that has broken before, in 2022 and now."
+2026-12-26 01:21 UTC,2026-12-25,rsi_d,49.1359,47.3132,,up,44,ok,"Binance close, computed here",Momentum. Oversold can stay oversold in a downtrend.
+2026-12-26 01:21 UTC,2026-12-25,rsi_w,32.1636,27.2668,,up,5,ok,"Binance close, computed here","Slower momentum, fewer false alarms."
+2026-12-26 01:21 UTC,2026-12-25,drawdown,-60.0182,-60.5743,%,up,12,ok,"Binance close, computed here",Past cycle lows were 77% to 93% down on daily closes.
+2026-12-26 01:21 UTC,2026-12-25,vol30,87.3922,87.2994,%,up,100,ok,"Binance close, computed here",How violent the market is now.
+2026-12-26 01:21 UTC,2026-12-25,mvrv,1.009,0.9949,x,up,3,ok,Explore21,"Below 1 the average coin is held at a loss. It has usually come late in bear markets, and price has usually fallen further first."
+2026-12-26 01:21 UTC,2026-12-25,mvrv_z,0.0141,-0.008,,up,3,ok,Explore21,"Same idea as MVRV, scaled by history. Around or below 0 is historically cheap."
+2026-12-26 01:21 UTC,2026-12-25,realized_price,49433.0502,49437.8199,$,down,64,ok,Explore21,Average on-chain cost of all coins. A falling value means holders are locking in losses.
+2026-12-26 01:21 UTC,2026-12-25,puell,0.6066,0.5973,x,up,3,ok,Explore21,Miner income against its yearly average. Low values mean miners are under pressure.
+2026-12-26 01:21 UTC,2026-12-26,fear_greed,15.0,15.0,/100,flat,9,ok,Alternative.me,"Crowd mood. Extremes matter, the middle does not."
+2026-12-26 01:21 UTC,2026-12-26,funding,0.0042,0.0008,%,up,,ok,OKX,Cost of holding leveraged longs. Negative means shorts are paying.
+2026-12-26 01:21 UTC,2026-12-26,open_interest,34605.4742,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-26 01:21 UTC,2026-12-26,dvol,58.86,59.12,,down,89,ok,Deribit,Price swings that options traders expect.
+2026-12-26 01:21 UTC,2026-12-26,stablecoins,278.9576,278.8132,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
