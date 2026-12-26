@@ -1,0 +1,55 @@
+name: Publish update
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/publish-update.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: daily
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Apply changes
+        run: |
+          cat > /tmp/p.json <<'EOF'
+          {"engine/plan.py":{"o":[[13472,0,"cycles(e, T, shorts):\n    \"\"\"Each long with the short that followed it, as growth of the whole pot after fees. Longs include the half sells.\"\"\"\n    out = []; x = lambda a, b: round(float(e.loc[b] / e.loc[a]), 4)\n    for i in range(0, len(T) - 1, 2):\n        b, s = T[i][\"date\"], T[i + 1][\"date\"]; end = T[i + 2][\"date\"] if i + 2 < len(T) else str(e.index[-1].date()); q = next((q for q in shorts if s <= q[\"opened\"] <= end), None)\n        out.append(dict(long_x=x(b, s), short_x=x(s, end), both_x=x(b, end), short=q))\n    return out\n\ndef "],[14032,0,")\n    for q, x in zip(steps, [x[\"date\"] for x in T if x[\"side\"] == \"buy\" and x[\"date\"] > first]): q[\"after_short\"] = v(\"plan\", x"],[25120,0," cycles=cycles(E[\"plan\"], T, [short_row(q) for q in every]),"]],"h":"99427618c67ca739","n":26959},
+          "tests/test_engine.py":{"o":[[6806,0,")\n    def test_cycles_pair_each_long_with_its_short(self):\n        i = pd.date_range(\"2030-01-01\", periods=4); e = pd.Series([1., 3., 3.3, 3.3], i); T = [dict(date=str(d.date())) for d in i[:3]]; q = dict(opened=\"2030-01-02\")\n        self.assertEqual(plan.cycles(e, T, [q]), [dict(long_x=3.0, short_x=1.1, both_x=3.3, short=q)]"]],"h":"b5807c2ab812aba3","n":15064},
+          "index.html":{"o":[[7548,4,"cycles"],[11810,5,"long"],[11891,0,"+(s.after_short?row(`After short ${i+1}`,\"a quarter of the cash\",s.after_short,\"#e58bd0\"):\"\")"],[11923,5,"long"],[18394,0,"legs(b,s){const y=P.cycles[P.trades.indexOf(b)/2],q=y&&y.short,p=y&&(y.short_x-1)*100;return y?fact(`<b style=\"color:#2fbf71\">Long</b><br>${month(b.date)} to ${month(s.date)}`,`${money(b.price)} → ${money(s.price)}<br>money became ${times(y.long_x)}`)+(q?fact(`<b style=\"color:#e58bd0\">Short</b><br>${month(q.opened)} to ${q.closed?month(q.closed):\"now\"}`,`${money(q.price)} → ${money(q.close_price)}<br>${p<0?\"lost\":\"added\"} ${Math.abs(p).toFixed(0)}%`)+fact(\"Both together\",`<b>${times(y.both_x)}</b>`):\"\"):fact(`<b style=\"color:#2fbf71\">Long</b><br>${month(b.date)} to now`,`${money(b.price)} → ${money(P.price)}<br>still open`)}\nfunction "],[18620,0,"v.i===null&&S===\"plan\"?R.map(([b,s])=>legs(b,s)).join(\"\")+`<p class=\"muted\" style=\"font-size:13px\">After fees. Longs include the half sells. The short uses only a quarter of the cash, so it adds less than the price fell.</p>`:"],[19128,0,"(S===\"plan\"?legs(b,s):"],[19169,0,")"]],"h":"4f190c44e01e3c74","n":25937},
+          "pro.html":{"o":[[9395,6,"Opened"],[9431,4,"Closed"],[9560,0,"><p class=\"small\" id=\"tn\"></p"],[12765,4,"cycles"],[16050,5,"long"],[16112,0,"+(s.after_short?row(`After short ${i+1}`,'a quarter of the cash',s.after_short,'short'):'')"],[16144,5,"long"],[23597,0,"const tx=x=>(x>=20?Math.round(x):x.toFixed(1))+'x';\n"],[23727,0,",y=T===D.plan.trades?D.plan.cycles[i/2]:null,q=y&&y.short,g=y&&(y.short_x-1)*100"],[23744,0,"${T===D.plan.trades?'<b style=\"color:var(--low)\">Long</b><br>':''}"],[23902,0,"y?tx(y.long_x):"],[24007,1,";if(q)R.push(`<tr><td><b style=\"color:var(--short)\">Short</b><br>${my(q.opened)}<br>${usd(q.price)}</td><td></td><td>${q.closed?my(q.closed)+'<br>'+usd(q.close_price):'Still open'}</td><td>${g<0?'':'+'}${g.toFixed(0)}%<br>both ${tx(y.both_x)}</td><td></td></tr>`)}$('tn').textContent=T===D.plan.trades?'After fees. Longs include the half sells. The short uses only a quarter of the cash, so it adds less than the price fell.':'';"]],"h":"91b2084dc9433cf4","n":30464}}
+          EOF
+          cat > /tmp/a.py <<'EOF'
+          import hashlib, json, sys
+          S = '<script id="seed" type="application/json">'
+          def cut(s):
+              i = s.index(S) + len(S); return i, s.index("</script>", i)
+          R = json.load(open("/tmp/p.json", encoding="utf-8")); out = {}
+          for f, r in R.items():
+              s = open(f, encoding="utf-8").read()
+              if f.endswith("html"): i, j = cut(s); s = s[:i] + "@@SEED@@" + s[j:]
+              for p, n, t in reversed(r["o"]): s = s[:p] + t + s[p + n:]
+              if hashlib.sha256(s.encode()).hexdigest()[:16] != r["h"]: sys.exit("mismatch in " + f)
+              out[f] = s
+          for f, s in out.items(): open(f, "w", encoding="utf-8").write(s)
+          EOF
+          python /tmp/a.py
+          python run.py
+          python - <<'EOF'
+          import json
+          d = json.dumps(dict(plan=json.load(open("data/plan.json", encoding="utf-8"))), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+          for f in ("index.html", "pro.html"):
+              s = open(f, encoding="utf-8").read(); open(f, "w", encoding="utf-8").write(s.replace("@@SEED@@", d))
+          EOF
+          python -m unittest discover -s tests
+          git config user.name "signal-foundry-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add engine/plan.py tests/test_engine.py README.md index.html pro.html data drafts
+          git commit -m "Show each long with its short"
+          git pull --rebase && git push
