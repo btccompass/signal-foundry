@@ -1,7 +1,8 @@
 name: Daily intelligence
 on:
   schedule:
-    - cron: "23 0 * * *"      # 00:23 UTC, after the daily close
+    - cron: "57 9,21 * * *"   # about 10 am and 10 pm Toronto time; the evening run follows the daily close
+      timezone: "America/Toronto"
   workflow_dispatch:
 permissions:
   contents: write
