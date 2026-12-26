@@ -1,0 +1,109 @@
+name: Publish update
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/publish-update.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: daily
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply changes
+        run: |
+          cat > index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+          <title>Signal Foundry</title><meta name="description" content="Should you buy, hold or sell Bitcoin today? One answer, the reasons, and how it did in the past.">
+          <meta name="theme-color" content="#0b6b45"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Signal Foundry">
+          <link rel="apple-touch-icon" href="assets/icon-192.png"><link rel="icon" href="assets/icon-192.png"><link rel="manifest" href="manifest.webmanifest">
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap">
+          <style>
+          :root{--buy:#0b6b45;--hold:#f0ad1c;--sell:#b8281f;--out:#46536a;--short:#a83a80;--ink:#13201a;--soft:#56635d;--line:#dbe2de}
+          *{box-sizing:border-box;margin:0}body{font:17px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:#fff}
+          .w{max-width:1040px;margin:auto;padding:0 20px}.soft,small{color:var(--soft)}small{font-size:14px;display:block}
+          #hero{background:var(--bg);color:var(--fg);padding:calc(18px + env(safe-area-inset-top)) 0 36px}.top{display:flex;justify-content:space-between;gap:16px}.top b{font-weight:600}
+          h1{font-size:clamp(68px,17vw,148px);line-height:.95;font-weight:800;letter-spacing:-.035em;margin:44px 0 18px}#hero p{max-width:34em}.say{font-size:clamp(20px,3.4vw,27px);line-height:1.32;font-weight:600}
+          .pips{display:grid;grid-template-columns:repeat(17,1fr);gap:4px;max-width:640px;margin:30px 0 8px}.pips i{height:26px;border-radius:3px;border:2px solid var(--fg)}.pips .y{background:var(--fg)}.pips .z{position:relative;margin-right:7px}.pips .z:after{content:"";position:absolute;right:-10px;top:-9px;bottom:-9px;border-right:3px solid var(--fg)}
+          .note{margin-top:24px;padding-top:18px;border-top:1px solid color-mix(in srgb,var(--fg) 40%,transparent)}
+          section{padding:60px 0 0}h2{font-size:clamp(29px,5vw,42px);line-height:1.1;font-weight:800;letter-spacing:-.02em;margin-bottom:10px}h2+p{max-width:38em}
+          .curve{position:relative;margin:56px 0 34px}.curve svg{display:block;width:100%;height:190px;overflow:visible}.curve b{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:16px}.curve .me{color:#fff;background:var(--ink);padding:2px 9px;border-radius:5px;transform:translateX(-14px)}
+          .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:26px}.steps div{border-top:6px solid var(--c);padding-top:12px}.steps h3{font-size:23px;line-height:1.2;margin-bottom:6px}.steps em{font-style:normal;font-size:14px;font-weight:600;color:#fff;background:var(--ink);padding:2px 8px;border-radius:5px;margin-left:8px;vertical-align:3px}
+          details{margin-top:24px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;font-weight:600}details li{margin:0 0 10px;max-width:44em}details ul{padding:0 0 8px 20px}
+          .ind{columns:2;column-gap:48px;margin-top:22px}.ind div{break-inside:avoid;display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:11px 0;border-top:1px solid var(--line)}.ind span{text-align:right;font-weight:600;color:var(--c)}
+          #plot{position:relative;margin-top:26px;touch-action:pan-y}#plot svg{display:block;width:100%;height:330px}#plot text{font-size:13px;fill:var(--soft)}.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px;margin-top:22px}.key i{font-style:normal;color:var(--c);margin-right:6px}#read{min-height:26px;margin-top:6px;font-size:15px}
+          table{width:100%;border-collapse:collapse;margin-top:20px;font-variant-numeric:tabular-nums}td,th{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-top:1px solid var(--line);font-weight:400}th{color:var(--soft);font-size:15px;border:0}td:last-child,th:last-child{text-align:right;padding-right:0}.in td{border:0;padding-top:0}#cmp td:nth-child(2),#cmp th:nth-child(2){text-align:right}
+          .warn{margin-top:26px;padding:18px 20px;background:#fdf3dc;border-radius:8px}.warn p{max-width:44em}footer{padding:44px 0 48px;font-size:14px;color:var(--soft)}footer p{max-width:52em}
+          a,summary{outline-offset:4px}
+          @media(max-width:760px){.steps{grid-template-columns:1fr;gap:22px}.ind{columns:1}.pips{gap:3px}.pips i{height:22px}#plot svg{height:280px}h1{margin-top:34px}section{padding-top:50px}.curve svg{height:150px}td{font-size:16px}}
+          </style></head><body>
+          <header id="hero"></header>
+          <main class="w">
+          <section><h2>How it works</h2><p>Bitcoin has moved in four-year waves. We buy when it is cheap, wait, sell near the top, and stay out while it falls.</p><div class="curve" id="curve"></div><small>The usual shape of a wave. It is not a price forecast.</small><div class="steps" id="steps"></div><details><summary>The exact rules</summary><ul id="rules"></ul></details></section>
+          <section><h2 id="ih"></h2><p id="ip"></p><div class="ind" id="ind"></div><details><summary>What counts as cheap or expensive</summary><ul id="lev"></ul></details></section>
+          <section><h2>What it would have done</h2><p>These are the rules tested on real past prices. Green is when it owned Bitcoin.</p><div class="key"><span style="--c:var(--buy)"><i>▲</i>Bought</span><span style="--c:var(--sell)"><i>■</i>Sold</span><span style="--c:var(--buy)"><i>━</i>Owned it</span><span style="--c:var(--short)"><i>━</i>Short open</span><span style="--c:#9aa5b5"><i>━</i>In cash</span></div><p id="read" class="soft"></p><div id="plot"></div>
+          <table><thead><tr><th>Trade</th><th>Price</th><th>Your money</th></tr></thead><tbody id="past"></tbody></table><p class="soft" style="margin-top:12px;font-size:15px" id="half"></p></section>
+          <section><h2>Was it better than just holding?</h2><table id="cmp"></table><div class="warn"><p><b>Know this before you use it.</b> <span id="know"></span></p></div></section>
+          <footer id="foot"></footer></main>
+          <script id="seed" type="application/json">__SEED__</script>
+          <script>
+          const $=i=>document.getElementById(i),usd=v=>"$"+(v<100?v.toFixed(2):Math.round(v).toLocaleString("en-US")),fmt=(d,o)=>new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{timeZone:"UTC",...o}),my=d=>fmt(d,{month:"short",year:"numeric"}),dm=d=>fmt(d,{day:"numeric",month:"long",year:"numeric"}),x=v=>(v>=20?Math.round(v):v.toFixed(1))+" times";
+          let P;
+          async function boot(){P=JSON.parse($("seed").textContent).plan;if(location.protocol.startsWith("http"))try{const r=await fetch("data/plan.json",{cache:"no-store"});if(r.ok){const q=await r.json();if(q.cycles)P=q}}catch(e){}all()}
+          function all(){hero();how();why();past();plot()}
+          function hero(){const k=P.compass,n=k.buy_votes,need=k.buy_needed,tot=(k.indicators||[]).flatMap(g=>g.items).length||17,yr=P.time.selling_start.slice(0,4),o=P.position,s=P.short,t=P.trim,F=P.trades.filter(q=>q.side==="buy"&&q.complete).map(q=>q.fell_further_pct),end=`Sell between October and December ${yr}.`;
+           let S={buy_zone:["buy","Buy",`${n} of ${tot} indicators say Bitcoin is cheap. We buy when ${need} or more do.`],hold:["hold","Hold",`Keep what you have, or buy a little every month. ${end}`],selling_season:["sell","Get ready to sell",`Sell everything if the price closes below ${usd(P.trend.breaks_below)}, or on 31 December at the latest.`],sell_signal:["sell","Sell","Sell everything at the next daily close."],wait:["out","Stay out",`Keep your cash. Buy again when ${need} or more indicators say Bitcoin is cheap.`]};S.buy_signal=S.buy_zone;S.weak_patch=S.hold;
+           let [c,word,say]=S[P.stage],note="";
+           if(c==="buy")note=`<b>It can fall a lot more first.</b> After the last ${F.length} buys, the price dropped another ${Math.min(...F)}% to ${Math.max(...F)}% before it recovered. Only use money you can leave alone for years.`;
+           if(P.stage==="weak_patch")note=`<b>The price has turned weak.</b> This happened ${P.weak_patches.length} times before while holding. It fell up to ${Math.max(...P.weak_patches.map(q=>q.fell_further_pct))}% more, then went on to a new high. It may not next time.`;
+           if(P.heat.days_ago!=null&&c==="hold")note=`<b>The price has climbed very fast.</b> If it now closes below its ${t.average_days}-day average, sell half.`;
+           if(t.now)note=`<b>Half was sold at ${usd(t.now.price)}.</b> Buy it back when the daily RSI is under ${t.rsi} and the price is at least ${t.drop_pct}% lower.`;
+           if(t.signal==="sell")[c,word,say]=["sell","Sell half","The price climbed very fast and has now turned down. Sell half, and buy it back lower."];else if(t.signal)[c,word,say]=["buy","Buy back","Buy back the half that was sold."];
+           if(s.now)note=`<b>The short is open from ${usd(s.now.price)}.</b> It uses a quarter of the cash. Close it if the price closes above ${usd(s.now.price*(1+s.stop_pct/100))}.`;if(s.signal==="open")note="<b>Open the short now</b>, with a quarter of the cash.";if(s.signal==="stop")note="<b>Close the short now.</b> The price went against it.";
+           const age=Math.floor((Date.now()-Date.parse(P.as_of+"T23:59:59Z"))/864e5);if(age>2)note=`<b>This page is ${age} days old.</b> The updates may have stopped, so do not act on it.`;
+           const h=$("hero");h.style.setProperty("--bg",`var(--${c})`);h.style.setProperty("--fg",c==="hold"?"#13201a":"#fff");document.querySelector("[name=theme-color]").content=getComputedStyle(document.documentElement).getPropertyValue("--"+c).trim();
+           h.innerHTML=`<div class="w"><div class="top"><b>Signal Foundry</b><span id="live">Bitcoin ${usd(P.price)}</span></div><h1 style="${word.length>9?"font-size:clamp(50px,11vw,104px)":""}">${word}</h1><p class="say">${say}</p><div class="pips" role="img" aria-label="${n} of ${tot} indicators say cheap. The buy line is ${need}.">${Array.from({length:tot},(_,i)=>`<i class="${i<n?"y":""} ${i===need-1?"z":""}"></i>`).join("")}</div><p>${n} say cheap. The line marks the ${need} needed to buy.</p>${o.owns?`<p style="margin-top:14px">These rules bought on ${dm(o.since)} at ${usd(o.price)}. That is ${o.change_pct<0?"down":"up"} ${Math.abs(o.change_pct)}% so far.</p>`:""}${note?`<p class="note">${note}</p>`:""}</div>`}
+          function how(){const T=P.time,yr=+T.selling_start.slice(0,4),a=Date.parse(T.cycle_start),b=Date.parse(T.cycle_end),at=d=>(Date.parse(d)-a)/(b-a),X=[0,at(`${yr-2}-02-01`),at(T.selling_start),at(`${yr+1}-01-01`),1],lo=X[1]*.6,hi=(X[2]+X[3])/2,ease=u=>(1-Math.cos(Math.PI*u))/2,y=t=>t<lo?150-9*(1-t/lo):t<hi?150-138*ease((t-lo)/(hi-lo)):12+128*ease((t-hi)/(1-hi)),C=["buy","hold","sell","out"];
+           const now=Math.min(.97,Math.max(.012,at(P.as_of))),lab=(t,w,top)=>`<b style="left:${t*100}%;top:${top}%">${w}</b>`;
+           $("curve").innerHTML=`<svg viewBox="0 0 1000 170" preserveAspectRatio="none" aria-hidden="true">`+C.map((c,i)=>`<polyline fill="none" stroke="var(--${c})" stroke-width="7" vector-effect="non-scaling-stroke" points="${Array.from({length:41},(_,j)=>{const t=X[i]+(X[i+1]-X[i])*j/40;return (t*1000).toFixed(1)+","+y(t).toFixed(1)}).join(" ")}"/>`).join("")+`<line x1="${now*1000}" x2="${now*1000}" y1="50" y2="${y(now)}" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`+lab(.04,"Buy",94)+lab(.44,"Hold",63)+lab(hi,"Sell",-16)+lab(.8,"Stay out",78)+`<b class="me" style="left:${now*100}%;top:14%">Now, ${my(P.as_of)}</b>`;
+           const on={buy_zone:0,buy_signal:0,hold:1,weak_patch:1,selling_season:2,sell_signal:2,wait:3}[P.stage],need=P.compass.buy_needed;
+           $("steps").innerHTML=[["Buy",`When ${need} or more of the 17 indicators below say cheap.`],["Hold",`Until October ${yr}. Keep what you have, or buy a little every month. If the price climbs too fast and then turns down, sell half and buy it back lower.`],["Sell",`Between October and December ${yr}. The last four tops came late in 2013, 2017, 2021 and 2025, four years apart.`],["Stay out","Keep the cash until the indicators say cheap again. Use a quarter of it for a short, which is a trade that gains when the price falls."]].map((q,i)=>`<div style="--c:var(--${C[i]})"><h3>${q[0]}${i===on?"<em>Now</em>":""}</h3><p>${q[1]}</p></div>`).join("");
+           const s=P.short,t=P.trim;$("rules").innerHTML=[`<b>Buy</b> when ${need} or more of the 17 indicators say cheap, but never from October to December of a selling year.`,`<b>Sell half</b> if the price is 1.8 times its 200-day average, the weekly RSI is 75 or more and it is up 50% in 90 days, and it then closes below its ${t.average_days}-day average within 45 days. Buy that half back when the daily RSI is under ${t.rsi} and the price is at least ${t.drop_pct}% lower. If that never comes, buy back on a new high or after 240 days.`,`<b>Sell everything</b> from October to December ${yr}, when the price closes below its 20-week and 21-week averages, or on 31 December at the latest.`,`<b>Open one short</b> after selling, when the price closes below its ${s.average_days}-day average. Use a quarter of the cash and no borrowed money. Close it when it is time to buy again, or if the price closes ${s.stop_pct}% above where it opened.`,"Everything is decided on the daily closing price and done at the next daily close."].map(q=>`<li>${q}</li>`).join("")}
+          function why(){const k=P.compass,I=(k.indicators||[]).flatMap(g=>g.items),M={"RSI, 14 days":"How fast the price has moved in 14 days","RSI, 14 weeks":"How fast the price has moved in 14 weeks","CBBI":"A score that blends other top and bottom measures","Pi Cycle":"Two price averages that crossed near past tops","Puell Multiple":"What miners earn now against the past year","NUPL":"How much profit all owners are sitting on","MVRV":"Price against what the average owner paid","Against the S&P 500":"Bitcoin against US stocks over 90 days","Altcoin season":"How many other big coins are beating Bitcoin","Ahr999":"Price against its long-run growth"},W={cheap:["Cheap","buy"],neutral:["Neither","soft"],risky:["Expensive","sell"],none:["No data","soft"]},R={cheap:0,neutral:1,risky:2,none:3},f=s=>s.replace(/([ ]|^)[+]0%/,"$10%").replace("+0.0%","0%"),e=I.filter(q=>q.vote==="risky").length;
+           $("ih").textContent=`Why: ${k.buy_votes} of ${I.length||17} indicators say cheap`;$("ip").textContent=`${e||"None"} say${e===1?"s":""} expensive. Each one compares today with levels that marked past lows and highs.`;
+           $("ind").innerHTML=I.slice().sort((a,b)=>R[a.vote]-R[b.vote]).map(q=>`<div><b>${q.name.replace("&","&amp;")}</b><span style="--c:var(--${W[q.vote][1]})">${W[q.vote][0]}</span><small>${M[q.name]||q.what}</small><small style="text-align:right">${q.value.replace("-0.00","just under 0")}</small></div>`).join("");$("lev").innerHTML=I.map(q=>`<li><b>${q.name.replace("&","&amp;")}</b>: cheap ${f(q.cheap)}, expensive ${f(q.risky)}</li>`).join("")}
+          function past(){const T=P.trades,H=[],g=P.growth,q=i=>P.tested.find(t=>t.id===i).since_2015,a=q("plan"),h=q("hold"),t=P.trim.trades,bad=t.filter(z=>z.more_pct<0).length,row=(w,c,d,p,m,cl)=>`<tr class="${cl||""}"><td><b style="color:var(--${c})">${w}</b><small>${d}</small></td><td>${p}</td><td>${m}</td></tr>`;
+           for(let i=0;i<T.length;i+=2){const b=T[i],s=T[i+1],y=P.cycles[i/2],r=y&&y.short;if(!s){H.push(row("Owned","buy",`${my(b.date)} to now`,`${usd(b.price)} to ${usd(P.price)}`,`${P.position.change_pct<0?"":"+"}${P.position.change_pct}% so far`));break}
+            H.push(row("Owned","buy",`${my(b.date)} to ${my(s.date)}`,`${usd(b.price)} to ${usd(s.price)}<small>fell ${b.fell_further_pct}% first</small>`,`<b>${x(y.long_x)}</b>`));if(r){const p=Math.round((y.short_x-1)*100);H.push(row("Short","short",`${my(r.opened)} to ${r.closed?my(r.closed):"now"}`,`${usd(r.price)} to ${usd(r.close_price)}`,`${p<0?"":"+"}${p}%<small>${x(y.both_x)} in total</small>`,"in"))}}
+           $("past").innerHTML=H.join("");$("half").textContent=`After fees. While it owned Bitcoin it also sold half and bought it back ${t.length} times. That helped ${t.length-bad} times and hurt ${bad}, and it is counted above. The shorts add less than the price fell because they use only a quarter of the cash.`;
+           const k=v=>"$"+(Math.round(v/1000)*1000).toLocaleString("en-US");$("cmp").innerHTML=`<tr><th></th><th>These rules</th><th>Just holding</th></tr>`+[[`$10,000 put in during ${fmt(g.since,{month:"long",year:"numeric"})}`,k(g.today),k(g.hold)],["Growth a year since 2015",a.per_year_pct+"%",h.per_year_pct+"%"],["Worst fall along the way since 2015",a.worst_fall_pct+"%",h.worst_fall_pct+"%"]].map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td>${r[2]}</td></tr>`).join("");
+           $("know").textContent=`There are only ${P.cycles.length} finished rounds, and the rules were chosen after seeing them, so expect less from here. If the next top comes at a different time, these rules could hold all the way down. They have run live only since ${dm(P.record.start)}.`;
+           $("foot").innerHTML=`<p>Last updated ${new Date(P.updated.replace(" UTC","Z").replace(" ","T")).toLocaleString("en-GB",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit",hour12:true})}. It updates by itself at about 10 am and 10 pm Toronto time. Research, not financial advice. Free public data, including Coin Metrics Community (CC BY-NC 4.0).</p>`}
+          function plot(){const C=P.chart.close,G=P.chart.plan,n=C.length-1,t0=Date.parse(P.chart.start),W=$("plot").clientWidth,H=W<700?280:330,L=46,B=H-24,ls=C.map(Math.log10),mn=Math.min(...ls),mx=Math.max(...ls)+.08,X=i=>L+(W-L-10)*i/n,Y=v=>10+(B-10)*(mx-v)/(mx-mn),st=i=>"HD".includes(G[i])?G[i]:"O",col={O:"var(--buy)",H:"#9aa5b5",D:"var(--short)"},di=d=>Math.round((Date.parse(d)-t0)/864e5);let o="";
+           for(let e=1;e<=5;e++)if(e>mn)o+=`<line x1="${L}" x2="${W}" y1="${Y(e)}" y2="${Y(e)}" stroke="var(--line)"/><text x="0" y="${Y(e)+4}">${e>2?"$"+10**(e-3)+"k":"$"+10**e}</text>`;
+           for(let y=2012;y<=new Date(P.as_of).getUTCFullYear();y+=W<700?4:2)o+=`<text x="${X(di(y+"-01-01"))}" y="${H-4}" text-anchor="middle">${y}</text>`;
+           for(let i=0;i<n;){let j=i+1;const s=st(j);while(j<n&&st(j+1)===s)j++;let p="";for(let d=i;d<j;d+=4)p+=X(d).toFixed(1)+","+Y(ls[d]).toFixed(1)+" ";o+=`<polyline fill="none" stroke="${col[s]}" stroke-width="2.5" stroke-linejoin="round" points="${p}${X(j).toFixed(1)},${Y(ls[j]).toFixed(1)}"/>`;i=j}
+           P.trades.forEach(t=>{const a=X(di(t.date)),b=Y(Math.log10(t.price));o+=t.side==="buy"?`<path d="M${a} ${b-9}l9 16h-18z" fill="var(--buy)" stroke="#fff" stroke-width="2"/>`:`<rect x="${a-7}" y="${b-7}" width="14" height="14" fill="var(--sell)" stroke="#fff" stroke-width="2"/>`});
+           $("plot").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bitcoin price since ${P.chart.start.slice(0,4)} with every buy and sell. The same trades are in the table below.">${o}<line id="cur" y1="8" y2="${B}" stroke="var(--ink)" opacity="0"/></svg>`;$("read").textContent="Touch or point at the chart to see any day.";
+           $("plot").onpointermove=$("plot").onpointerdown=e=>{const i=Math.max(0,Math.min(n,Math.round((e.clientX-$("plot").getBoundingClientRect().left-L)/(W-L-10)*n)));$("cur").setAttribute("x1",X(i));$("cur").setAttribute("x2",X(i));$("cur").setAttribute("opacity",.5);$("read").textContent=`${dm(new Date(t0+i*864e5).toISOString().slice(0,10))}: ${usd(C[i])}, ${st(i)==="O"?"owned Bitcoin":st(i)==="H"?"in cash":"short open"}`}}
+          async function live(){try{const r=await fetch("https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT");if(r.ok)$("live").textContent=`Bitcoin now ${usd(+(await r.json()).price)}`}catch(e){}}
+          let rw=innerWidth;onresize=()=>{if(innerWidth!==rw){rw=innerWidth;plot()}};boot().then(live);setInterval(live,60000);
+          </script></body></html>
+          EOF
+          python3 - <<'EOF'
+          import hashlib, json, sys
+          s = open("index.html", encoding="utf-8").read()
+          if hashlib.sha256(s.encode()).hexdigest()[:16] != "aa4355d6875bd0fd": sys.exit("text does not match")
+          d = json.dumps(dict(plan=json.load(open("data/plan.json", encoding="utf-8"))), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+          open("index.html", "w", encoding="utf-8").write(s.replace("__SEED__", d))
+          EOF
+          git config user.name "signal-foundry-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.html
+          git commit -m "Clearer main page"
+          git pull --rebase && git push
