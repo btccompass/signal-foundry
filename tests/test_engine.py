@@ -63,6 +63,9 @@ class Plan(unittest.TestCase):
         c, v, up, *_ = plan.load(); f = validate.load().close; own = plan.simulate(c, v, up)[0]; go = lambda k: plan.simulate_trim(c[:k], own[:k], f[:k], plan.heat(f[:k]).hot)
         full = go("2026-12-24")[0]; self.assertEqual([(str(c.index[q["i"]].date()), q["why"]) for q in full], [("2012-08-20", "new high"), ("2013-04-12", "oversold"), ("2017-07-11", "oversold"), ("2017-09-14", "new high"), ("2019-07-17", "oversold"), ("2021-04-22", "oversold"), ("2024-04-14", "oversold")])
         self.assertEqual(go("2021-05-01")[1]["i"], full[5]["i"]); self.assertEqual(go("2021-04-21")[2], "sell")
+    def test_cycles_pair_each_long_with_its_short(self):
+        i = pd.date_range("2030-01-01", periods=4); e = pd.Series([1., 3., 3.3, 3.3], i); T = [dict(date=str(d.date())) for d in i[:3]]; q = dict(opened="2030-01-02")
+        self.assertEqual(plan.cycles(e, T, [q]), [dict(long_x=3.0, short_x=1.1, both_x=3.3, short=q)])
     def test_half_sell_money(self):
         i = pd.date_range("2030-01-01", periods=2); c = pd.Series([100., 80.], i); g = plan.trim_factor(c, [dict(i=0, price=100., end=1, why="oversold")]).prod(); self.assertAlmostEqual(g, .5 + .5 * (1 - 2 * validate.COST) * 100 / 80, places=9)
     def test_compass_strategy(self):

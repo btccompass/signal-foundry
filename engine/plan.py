@@ -197,6 +197,14 @@ def daily_colours(c, votes, own, compass_own, short, half):
         b.append("B" if v[i] >= BUY_VOTES else "S" if r[i] >= SELL_VOTES else "K" if compass_own.iloc[i] else "H")
     return "".join(a), "".join(b)
 
+def cycles(e, T, shorts):
+    """Each long with the short that followed it, as growth of the whole pot after fees. Longs include the half sells."""
+    out = []; x = lambda a, b: round(float(e.loc[b] / e.loc[a]), 4)
+    for i in range(0, len(T) - 1, 2):
+        b, s = T[i]["date"], T[i + 1]["date"]; end = T[i + 2]["date"] if i + 2 < len(T) else str(e.index[-1].date()); q = next((q for q in shorts if s <= q["opened"] <= end), None)
+        out.append(dict(long_x=x(b, s), short_x=x(s, end), both_x=x(b, end), short=q))
+    return out
+
 def growth(E, T, base="2018-01-01"):
     """$10,000 put in at the first buy after `base`, after fees, for the plan, Compass and holding."""
     first = next(x["date"] for x in T if x["side"] == "buy" and x["date"] >= base); v = lambda q, d: round(float(E[q].loc[d] / E[q].loc[first] * 10000)); last = E["plan"].index[-1]
@@ -205,6 +213,7 @@ def growth(E, T, base="2018-01-01"):
         if x["date"] < first: continue
         if x["side"] == "buy": b = x
         else: steps.append(dict(bought=b["date"], buy=b["price"], sold=x["date"], sell=x["price"], value=v("plan", x["date"])))
+    for q, x in zip(steps, [x["date"] for x in T if x["side"] == "buy" and x["date"] > first]): q["after_short"] = v("plan", x)
     return dict(since=first, steps=steps, today=v("plan", last), hold=v("hold", last), compass=v("compass", last))
 
 def indicators(row):
@@ -306,7 +315,7 @@ def build(now):
         trim=dict(share_pct=round(TRIM_SHARE * 100), rsi=TRIM_RSI, drop_pct=round(TRIM_DROP * 100), average_days=TRIM_AVERAGE, now=trim_row(half) if half else None, signal=tpend, trades=[trim_row(q) for q in trims]),
         heat=dict(now=bool(stretch.hot), days_ago=hot_ago, over_200d=round(float(stretch.over_200d), 2), weekly_rsi=round(float(stretch.weekly_rsi)), rise_90d_pct=round(float(stretch.rise_90d_pct))), compass_plan=dict(says=cnow, owns=bool(oc.iloc[-1]), since=TC[-1]["date"], price=TC[-1]["price"], trades=TC), weak_patches=W, weak_patch_now=now_patch,
         tested=[dict(id=n, name=names[n], full=stats(q, first), since_2015=stats(q, "2015-01-01")) for n, q in E.items()],
-        growth=growth(E, T),
+        growth=growth(E, T), cycles=cycles(E["plan"], T, [short_row(q) for q in every]),
         record=dict(start=RECORD_START, days=int((t - since).days), **{n: k(q) for n, q in E.items()}),
         chart=dict(start=str(c.index[0].date()), close=[float(f"{x:.5g}") for x in c.values], plan=sp, compass=sc))
 
