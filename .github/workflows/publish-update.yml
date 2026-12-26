@@ -1,0 +1,63 @@
+name: Publish update
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/publish-update.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: daily
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply changes
+        run: |
+          cat > /tmp/a.py <<'EOF'
+          import hashlib, sys
+          S = '<script id="seed" type="application/json">'
+          H = {"index.html": "a39c967151896c88", "pro.html": "7c5fe28405d54c0e"}
+          E = {
+           "index.html": [
+            ("hold:\"Stop buying. Keep what you have.\",weak_patch:\"Weak patch. Keep what you have.\"",
+             "hold:\"Keep what you have, or DCA: buy a little each month.\",weak_patch:\"Weak patch. Hold, or keep buying a little each month.\""),
+            ("\"Orange: hold\",\"Keep it through the weak patches. They have been fake-outs so far.\"",
+             "\"Orange: hold or DCA\",\"Keep what you have, or keep buying a little each month (DCA) until selling season. Weak patches have been fake-outs so far.\""),
+            ("[\"K\",\"Hold\"]",
+             "[\"K\",\"Hold or DCA\"]"),
+            ("K:\"HOLD\",H:\"STAY OUT\"",
+             "K:\"HOLD OR DCA\",H:\"STAY OUT\""),
+            ("\"Buy on green, hold through weak patches,",
+             "\"Buy on green, hold or DCA on orange,"),
+           ],
+           "pro.html": [
+            ("'Stop buying. Keep what you have.'",
+             "'Keep what you have, or DCA: buy a little each month.'"),
+            ("'This is a weak patch. Keep what you have.'",
+             "'This is a weak patch. Hold, or keep buying a little each month.'"),
+            ("'Orange: hold','Keep it through the weak patches. They have been fake-outs so far.'",
+             "'Orange: hold or DCA','Keep what you have, or keep buying a little each month (DCA) until selling season. Weak patches have been fake-outs so far.'"),
+            ("background:var(--climb)\"></span>Hold</span>",
+             "background:var(--climb)\"></span>Hold or DCA</span>"),
+            ("K:'Hold',S:",
+             "K:'Hold or DCA',S:"),
+            ("hold through the weak patches, and sell",
+             "hold or DCA through the weak patches, and sell"),
+           ],
+          }
+          for f, L in E.items():
+              s = open(f, encoding="utf-8").read(); i = s.index(S) + len(S); k = s.index("</script>", i); seed = s[i:k]; s = s[:i] + "__SEED__" + s[k:]
+              for a, b in L:
+                  if s.count(a) != 1: sys.exit("not found: " + a)
+                  s = s.replace(a, b)
+              if hashlib.sha256(s.encode()).hexdigest()[:16] != H[f]: sys.exit("mismatch in " + f)
+              open(f, "w", encoding="utf-8").write(s.replace("__SEED__", seed))
+          EOF
+          python3 /tmp/a.py
+          git config user.name "signal-foundry-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.html pro.html
+          git commit -m "Orange now says hold or DCA"
+          git pull --rebase && git push
