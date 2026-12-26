@@ -74,3 +74,7 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-26 06:28 UTC,2026-12-26,dvol,61.89,59.12,,up,96,ok,Deribit,Price swings that options traders expect.
 2026-12-26 06:34 UTC,2026-12-26,open_interest,34572.1822,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-26 06:34 UTC,2026-12-26,dvol,61.94,59.12,,up,96,ok,Deribit,Price swings that options traders expect.
+2026-12-26 15:26 UTC,2026-12-26,funding,0.0015,0.0008,%,up,,ok,OKX,Cost of holding leveraged longs. Negative means shorts are paying.
+2026-12-26 15:26 UTC,2026-12-26,open_interest,35070.422,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-26 15:26 UTC,2026-12-26,dvol,60.8,59.12,,up,94,ok,Deribit,Price swings that options traders expect.
+2026-12-26 15:26 UTC,2026-12-26,stablecoins,278.9303,278.8132,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
