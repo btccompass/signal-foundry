@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26 06:21 UTC",
+ "updated": "2026-12-26 06:28 UTC",
  "as_of": "2026-12-25",
  "price": 49907.12,
  "stage": "buy_zone",
@@ -626,20 +626,80 @@
     "buy": 4549.32,
     "sold": "2021-12-05",
     "sell": 49327.09,
-    "value": 127107
+    "value": 127107,
+    "after_short": 143866
    },
    {
     "bought": "2022-06-14",
     "buy": 22072.87,
     "sold": "2025-10-16",
     "sell": 108135.05,
-    "value": 741099
+    "value": 741099,
+    "after_short": 835027
    }
   ],
   "today": 915908,
   "hold": 109702,
   "compass": 284176
  },
+ "cycles": [
+  {
+   "long_x": 33.387,
+   "short_x": 1.1086,
+   "both_x": 37.0115,
+   "short": {
+    "opened": "2014-02-08",
+    "price": 677.68,
+    "closed": "2014-10-08",
+    "close_price": 354.41,
+    "why": "plan bought",
+    "result_pct": 48,
+    "worst_rise_pct": 1
+   }
+  },
+  {
+   "long_x": 33.0481,
+   "short_x": 1.1324,
+   "both_x": 37.4232,
+   "short": {
+    "opened": "2018-01-23",
+    "price": 10849.39,
+    "closed": "2018-11-21",
+    "close_price": 4549.32,
+    "why": "plan bought",
+    "result_pct": 58,
+    "worst_rise_pct": 7
+   }
+  },
+  {
+   "long_x": 12.7107,
+   "short_x": 1.1319,
+   "both_x": 14.3866,
+   "short": {
+    "opened": "2021-12-06",
+    "price": 50535.43,
+    "closed": "2022-06-14",
+    "close_price": 22072.87,
+    "why": "plan bought",
+    "result_pct": 56,
+    "worst_rise_pct": 1
+   }
+  },
+  {
+   "long_x": 5.1513,
+   "short_x": 1.1267,
+   "both_x": 5.8042,
+   "short": {
+    "opened": "2025-10-17",
+    "price": 106625.67,
+    "closed": "2026-12-04",
+    "close_price": 45500.0,
+    "why": "plan bought",
+    "result_pct": 57,
+    "worst_rise_pct": 7
+   }
+  }
+ ],
  "record": {
   "start": "2026-12-24",
   "days": 1,
