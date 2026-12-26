@@ -7,7 +7,9 @@ Rules, decided at each daily close and carried out at the next close:
         broken, or on 31 December at the latest.
   SHORT after the sell, once: when a close falls under the 100-day average, with a quarter of the cash.
         It ends when the plan buys again, or if a close is 20% above the entry.
-"Very hot" is a warning only. Selling half on it and buying back lower was tested and did not hold up.
+  TRIM  while holding: after the market runs very hot, a close under the 50-day average sells half. It is bought
+        back when daily RSI is under 35 with price 10% lower, on a new high, or after 240 days.
+        Its record is mixed (5 of 7), so its trades are listed on the page.
 
 Two earlier versions are still simulated and logged so the live record can show which held up.
 """
@@ -21,6 +23,7 @@ BUY_VOTES, SELL_VOTES = 10, 5
 RECORD_START = "2026-12-24"
 SHORT_AVERAGE, SHORT_SHARE, SHORT_STOP, SHORT_YEARLY_COST = 100, .25, .20, .05
 HOT = dict(over_200d=1.8, weekly_rsi=75, rise_90d_pct=50); HOT_DAYS = 45
+TRIM_SHARE, TRIM_AVERAGE, TRIM_RSI, TRIM_DROP, TRIM_MAX_DAYS = .5, 50, 35, .10, 240
 
 def update_compass():
     """BTC Compass writes each row just after midnight UTC, so a row describes the day before its date."""
@@ -105,6 +108,39 @@ def heat(full):
     h = pd.DataFrame(dict(over_200d=full / full.rolling(200).mean(), weekly_rsi=100 - 100 / (1 + u / np.maximum(v, 1e-12)), rise_90d_pct=full.pct_change(90) * 100), full.index)
     h["hot"] = (h.over_200d >= HOT["over_200d"]) & (h.weekly_rsi >= HOT["weekly_rsi"]) & (h.rise_90d_pct >= HOT["rise_90d_pct"]); return h
 
+def rsi(x, n=14):
+    g = x.diff(); up = g.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean(); dn = (-g.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+    return 100 - 100 / (1 + up / dn.replace(0, 1e-12))
+
+def simulate_trim(c, own, full, hot):
+    """Sell half after a very hot spell, buy it back lower. Only while the plan holds, never started in the selling season."""
+    k = c.index; P, O, H = c.values, own.values, hot.reindex(k).values; E = full.ewm(span=TRIM_AVERAGE, adjust=False).mean().reindex(k).values
+    R, top = rsi(full).reindex(k).values, full.rolling(91, min_periods=1).max().reindex(k).values; out = []; cur = pend = None; last = None
+    for i in range(len(P)):
+        if not O[i]:
+            if cur and "i" in cur: cur.update(end=i, end_price=P[i], why="plan sold"); out.append(cur)
+            cur = pend = last = None; continue
+        if pend == "sell": cur.update(i=i, price=P[i])
+        elif pend: cur.update(end=i, end_price=P[i], why=pend); out.append(cur); cur = None
+        pend = None
+        if cur:
+            if R[i] < TRIM_RSI and P[i] <= (1 - TRIM_DROP) * cur["price"]: pend = "oversold"
+            elif P[i] > cur["high"]: pend = "new high"
+            elif i - cur["i"] >= TRIM_MAX_DAYS: pend = "time limit"
+        else:
+            if H[i]: last = i
+            if last is not None and i - last <= HOT_DAYS and P[i] < E[i] and not selling_season(k[i]): pend, cur, last = "sell", dict(high=top[i]), None
+    return out, cur if cur and "i" in cur else None, pend, None if last is None or len(P) - 1 - last > HOT_DAYS else len(P) - 1 - last, float(E[-1])
+
+def trim_factor(c, trims):
+    """Daily growth compared with keeping everything: half the coins become cash until they are bought back."""
+    f = np.ones(len(c)); P = c.values
+    for q in trims:
+        a, b = q["i"], q.get("end", len(P) - 1); e = (1 - TRIM_SHARE) + TRIM_SHARE * (1 - V.COST) * q["price"] / P[a:b + 1]
+        if "end" in q and q["why"] != "plan sold": e[-1] -= TRIM_SHARE * V.COST * q["price"] / P[b]
+        f[a] *= e[0]; f[a + 1:b + 1] *= e[1:] / e[:-1]
+    return pd.Series(f, c.index)
+
 def simulate_compass(c, votes):
     """BTC Compass's own strategy: buy at 10+ buy votes, keep until 5+ sell votes, then stay out until the next buy."""
     buy = votes.value >= BUY_VOTES; want = V.latch(buy, (votes.risk >= SELL_VOTES) & ~buy); own = want.shift(1).fillna(0)
@@ -152,12 +188,12 @@ def limit(k, f, x, high):
     """A threshold as words: 'under 1.00', 'over 58%'."""
     up = bool(high) != (k in ("dom", "m2")); return ("over " if up else "under ") + f.format(abs(x) if k in ("dom", "m2") else x)
 
-def daily_colours(c, votes, own, compass_own, short):
-    """One letter a day for the chart: B buy, K hold, S selling, H in cash, D in cash with the short open."""
+def daily_colours(c, votes, own, compass_own, short, half):
+    """One letter a day for the chart: B buy, K hold, S selling, H in cash, D in cash with the short open, T half sold."""
     v, r, ix = votes.value.values, votes.risk.values, c.index; a, b = [], []
     for i in range(len(ix)):
         s = selling_season(ix[i])
-        a.append("B" if v[i] >= BUY_VOTES and not s else "S" if own.iloc[i] and s else "K" if own.iloc[i] else "D" if short[i] else "H")
+        a.append("B" if v[i] >= BUY_VOTES and not s else "S" if own.iloc[i] and s else "T" if half[i] else "K" if own.iloc[i] else "D" if short[i] else "H")
         b.append("B" if v[i] >= BUY_VOTES else "S" if r[i] >= SELL_VOTES else "K" if compass_own.iloc[i] else "H")
     return "".join(a), "".join(b)
 
@@ -197,6 +233,7 @@ def next_dates(t):
 def build(now):
     c, votes, up, hi, lo, raw = load(); own, trades, pend, hot, patches, patch = simulate(c, votes, up)
     full = V.load().close; avg = full.rolling(SHORT_AVERAGE).mean(); shorts, sh, spend, armed = simulate_short(c, own, avg); ht = heat(full).reindex(c.index)
+    trims, half, tpend, hot_ago, ema = simulate_trim(c, own, full, ht.hot)
     t, p = c.index[-1], float(c.iloc[-1]); val, risk = int(votes.value.iloc[-1]), int(votes.risk.iloc[-1]); trend = bool(up.iloc[-1])
     seen = raw.index[raw.index <= t][-1]; age = (t - seen).days; holding = bool(own.iloc[-1]); dt = lambda i: str(c.index[i].date()); px = lambda i: round(float(c.iloc[i]), 2)
     def table(ts):
@@ -228,36 +265,45 @@ def build(now):
     elif now_patch:
         warn = f"This has happened {len(W)} times before" + (", and each time Bitcoin later made a new high" if all(c.iloc[q["start"]:].max() > q["high"] for q in patches) else "") + f". It first fell as much as {max(x['fell_further_pct'] for x in W)}% further. If a top ever comes early, it will look like this too."
     elif stage == "selling_season": g = [x["of_top_pct"] for x in T if x["side"] == "sell"]; warn = f"The plan has sold at anywhere from {min(g)}% to {max(g)}% of the top price. It aims for the top area, not the top day."
-    hot_ago = next((n for n in range(HOT_DAYS + 1) if n < len(ht) and ht.hot.iloc[-1 - n]), None); stretch = ht.iloc[-1]
-    if holding and hot_ago is not None and stage in ("hold", "weak_patch"):
-        warn = "The market is very hot" + ("" if hot_ago == 0 else f" (last seen {hot_ago} days ago)") + ". Past spells like this often ended in a sharp drop, but selling on them did not beat holding, so the plan keeps holding." + (f" {warn}" if warn else "")
+    stretch = ht.iloc[-1]
+    if tpend == "sell": warn = "The market ran very hot and has now closed below its 50-day average. The plan sells half at the next daily close."
+    elif half and tpend: warn = "Time to buy back the half that was sold, at the next daily close."
+    elif half: warn = f"Half was sold at {m(half['price'])}. The plan waits to buy it back lower. Two of the first seven of these trades lost money."
+    elif holding and hot_ago is not None and stage in ("hold", "weak_patch"):
+        warn = "The market is very hot" + ("" if hot_ago == 0 else f" (last seen {hot_ago} days ago)") + f". If it closes below its 50-day average, {m(ema)}, the plan sells half." + (f" {warn}" if warn else "")
     if age > 2: warn = f"BTC Compass has not updated for {age} days, so its votes are old." + (f" {warn}" if warn else "")
     nxt = []
     if holding and val >= BUY_VOTES: nxt.append(dict(when=f"Compass drops below {BUY_VOTES} buy votes", then="The buy zone ends. The plan keeps holding."))
     if holding and not trend: nxt.append(dict(when=f"A close above {m(hi.iloc[-1])}", then="The weekly trend turns up, a first sign that the low is in."))
     if holding and not selling_season(t): nxt.append(dict(when=f"October to December {year}", then="The plan sells."))
-    if holding and not selling_season(t): nxt.append(dict(when=f"Very hot: {HOT['over_200d']}x the 200-day average (now {stretch.over_200d:.2f}x), with weekly RSI at {HOT['weekly_rsi']} or more (now {stretch.weekly_rsi:.0f})", then="A warning, not a sell. Expect sharp drops."))
+    if half: nxt.append(dict(when=f"Daily RSI under {TRIM_RSI}, with price at or below {m(half['price'] * (1 - TRIM_DROP))}", then="The plan buys back the half it sold.")); nxt.append(dict(when=f"A close above {m(half['high'])}", then="The plan buys the half back anyway, at a loss."))
+    elif holding and not selling_season(t): nxt.append(dict(when=f"Very hot: {HOT['over_200d']}x the 200-day average (now {stretch.over_200d:.2f}x), with weekly RSI at {HOT['weekly_rsi']} or more (now {stretch.weekly_rsi:.0f})", then="If price then closes below its 50-day average within 45 days, the plan sells half."))
     if armed and not holding and spend != "open": nxt.append(dict(when=f"A close below the {SHORT_AVERAGE}-day average, {m(avg.iloc[-1])}", then="The plan opens its short with a quarter of the cash."))
     if sh: nxt.append(dict(when=f"A close above {m(sh['price'] * (1 + SHORT_STOP))}", then="The short is stopped out."))
     if not holding: nxt.append(dict(when=f"Compass reaches {BUY_VOTES} buy votes (now {val})", then="The plan buys."))
     def short_row(q):
         e = q.get("end", len(c) - 1); f = c.iloc[q["i"]:e + 1]
         return dict(opened=dt(q["i"]), price=px(q["i"]), closed=dt(e) if "end" in q else None, close_price=px(e), why=q.get("why"), result_pct=round((1 - c.iloc[e] / q["price"]) * 100), worst_rise_pct=round((f.max() / q["price"] - 1) * 100))
+    def trim_row(q):
+        e = q.get("end", len(c) - 1); return dict(sold=dt(q["i"]), price=px(q["i"]), bought=dt(e) if "end" in q else None, back_price=px(e), why=q.get("why"), more_pct=round((q["price"] / c.iloc[e] - 1) * 100))
     ot, ttr, *_ = simulate_trend(c, votes, up); alt = ot.where(~time_out(c.index), 0.0)
     every = shorts + ([sh] if sh else []); core = curve(c, own); on = np.zeros(len(c), bool)
     for q in every: on[q["i"]:q.get("end", len(c) - 1) + 1] = True
-    E = dict(plan=core * short_factor(c, every).cumprod(), core=core, compass=curve(c, oc), trend_plan=curve(c, ot), trend_plan_time=curve(c, alt), hold=curve(c, own * 0 + 1)); first = c.index[trades[0]["i"]]; since = pd.Timestamp(RECORD_START)
+    halves = trims + ([half] if half else []); off = np.zeros(len(c), bool)
+    for q in halves: off[q["i"]:q.get("end", len(c) - 1) + 1] = True
+    E = dict(plan=core * short_factor(c, every).cumprod() * trim_factor(c, halves).cumprod(), core=core, compass=curve(c, oc), trend_plan=curve(c, ot), trend_plan_time=curve(c, alt), hold=curve(c, own * 0 + 1)); first = c.index[trades[0]["i"]]; since = pd.Timestamp(RECORD_START)
     k = lambda q: round(float(q.iloc[-1] / q.loc[since] * 100), 2) if since in q.index else None
-    sp, sc = daily_colours(c, votes, own, oc, on)
+    sp, sc = daily_colours(c, votes, own, oc, on, off)
     try:
         live = pd.read_csv(io.StringIO(get(COMPASS).text)).iloc[-1]; ind = indicators(live); ind_date = str(live["date_utc"])
     except Exception: ind, ind_date = None, None
-    names = dict(plan="Our macro plan", core="Our plan without the short", compass="Compass on its own", hold="Buying once and holding", trend_plan="Earlier version: sell on trend breaks, rebuy on new highs", trend_plan_time="Earlier version plus calendar exit")
+    names = dict(plan="Our macro plan", core="Our plan without the half sells and the short", compass="Compass on its own", hold="Buying once and holding", trend_plan="Earlier version: sell on trend breaks, rebuy on new highs", trend_plan_time="Earlier version plus calendar exit")
     return dict(updated=now.strftime("%Y-%m-%d %H:%M UTC"), as_of=str(t.date()), price=p, stage=stage, headline=head, detail=sub, warning=warn, next=nxt,
         compass=dict(buy_votes=val, sell_votes=risk, as_of=str(seen.date()), buy_needed=BUY_VOTES, sell_needed=SELL_VOTES, indicators=ind, indicators_date=ind_date),
         position=dict(owns=holding, since=T[-1]["date"], price=T[-1]["price"], change_pct=round((p / T[-1]["price"] - 1) * 100, 1)),
         trend=dict(up=trend, turns_up_above=round(float(hi.iloc[-1])), breaks_below=round(float(lo.iloc[-1]))),
         time=dict(season=se, **nd), trades=T, short=dict(share_pct=round(SHORT_SHARE * 100), stop_pct=round(SHORT_STOP * 100), average_days=SHORT_AVERAGE, yearly_cost_pct=round(SHORT_YEARLY_COST * 100), now=short_row(sh) if sh else None, signal=spend, armed=bool(armed), trades=[short_row(q) for q in shorts]),
+        trim=dict(share_pct=round(TRIM_SHARE * 100), rsi=TRIM_RSI, drop_pct=round(TRIM_DROP * 100), average_days=TRIM_AVERAGE, now=trim_row(half) if half else None, signal=tpend, trades=[trim_row(q) for q in trims]),
         heat=dict(now=bool(stretch.hot), days_ago=hot_ago, over_200d=round(float(stretch.over_200d), 2), weekly_rsi=round(float(stretch.weekly_rsi)), rise_90d_pct=round(float(stretch.rise_90d_pct))), compass_plan=dict(says=cnow, owns=bool(oc.iloc[-1]), since=TC[-1]["date"], price=TC[-1]["price"], trades=TC), weak_patches=W, weak_patch_now=now_patch,
         tested=[dict(id=n, name=names[n], full=stats(q, first), since_2015=stats(q, "2015-01-01")) for n, q in E.items()],
         growth=growth(E, T),

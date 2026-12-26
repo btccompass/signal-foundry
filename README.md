@@ -2,7 +2,7 @@
 
 A daily macro view of Bitcoin: where it is in the four-year cycle, and what the plan does.
 
-**The plan:** buy when BTC Compass has 10 or more buy votes, hold through weak patches, sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029). After the sell, once a cycle, it shorts with a quarter of the cash when price closes below its 100-day average, and closes the short when it buys again.
+**The plan:** buy when BTC Compass has 10 or more buy votes, hold or keep buying monthly through weak patches, sell half when the market runs very hot and then breaks its 50-day average (bought back when daily RSI is oversold), sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029). After the sell, once a cycle, it shorts with a quarter of the cash when price closes below its 100-day average, and closes the short when it buys again.
 
 - `index.html`: the page
 - `run.py`, `engine/`: the daily job. `engine/plan.py` holds the plan's rules
