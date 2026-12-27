@@ -131,13 +131,11 @@ class LiveTest(unittest.TestCase):
         st, *_ = self.go(None); st, o, _ = self.go(st, 100, day="2027-01-02", extra=True); l = st["accounts"]["extra"]["loan"]; b = 100 / (1 + self.F); self.assertAlmostEqual(l["btc"], b / 2); self.assertIsNone(st["accounts"]["plan"]["loan"])
         up, o, _ = self.go(st, 120, day="2027-01-03"); self.assertGreater(up["accounts"]["extra"]["btc"], b); dn, o, _ = self.go(st, 80, day="2027-01-03"); a = dn["accounts"]["extra"]; self.assertLess(a["btc"], b); self.assertGreaterEqual(a["cash"], -1e-9); self.assertIsNone(a["loan"])
         x, o, _ = self.go(st, 80, day="2027-01-03", own=False); self.assertEqual(x["accounts"]["extra"]["btc"], 0); self.assertGreater(x["accounts"]["extra"]["cash"], 0)
-    def test_every_order_goes_to_the_cheapest_exchange(self):
-        q = {"Binance": (99.9, 100.1), "OKX": (99.8, 100.0), "Bitget": (100.0, 100.2), "OKX futures": (100, 100)}; m = trader.market(q); self.assertEqual((m["buy_on"], m["ask"], m["sell_on"], m["bid"]), ("OKX", 100.0, "Bitget", 100.0))
-        keep = dict(trader.SPOT)
-        try: trader.SPOT["OKX"] = .008; m = trader.market(q); self.assertEqual((m["buy_on"], m["buy_fee"]), ("Binance", .001))        # a better price does not make up for a bigger fee
-        finally: trader.SPOT.update(keep)
-        q["OKX"] = (90, 90.1); m = trader.market(q); self.assertEqual(m["buy_on"], "Binance")                                     # too good to be true
-        self.assertIsNone(trader.market({"Binance": (100, 100), "OKX": (103, 103)})); self.assertIsNone(trader.market({"Binance": (100, 100), "OKX futures": (100, 100)}))
+    def test_orders_use_one_exchange_and_only_a_confirmed_price(self):
+        q = {"OKX": (99.9, 100.1), "Binance": (99.8, 100.0), "Bitget": (100.0, 100.2), "OKX futures": (100, 100)}; m = trader.market(q); self.assertEqual((m["buy_on"], m["ask"], m["sell_on"], m["bid"], m["buy_fee"]), ("OKX", 100.1, "OKX", 99.9, .001))
+        q["Binance"] = (90, 90.1); self.assertEqual(trader.market(q)["ask"], 100.1)                                                # one wrong witness is ignored
+        q["Binance"] = (99.8, 100.0); q["OKX"] = (90, 90.1); self.assertIsNone(trader.market(q))                                    # too good to be true
+        self.assertIsNone(trader.market({"Binance": (100, 100), "Bitget": (100, 100)})); self.assertIsNone(trader.market({"OKX": (100, 100), "Binance": (103, 103)})); self.assertIsNone(trader.market({"OKX": (100, 100), "OKX futures": (100, 100)}))
     def test_funding_is_charged_once_and_caught_up(self):
         ms = lambda t: str(int(pd.Timestamp(t).timestamp() * 1000)); rows = [dict(fundingTime=ms(t), realizedRate="0.0001", fundingRate="9") for t in pd.date_range("2026-12-20", "2027-01-05", freq="8h")]
         class R:
