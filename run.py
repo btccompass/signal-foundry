@@ -1,6 +1,7 @@
 """Daily run: collect, detect changes, update thesis, score forecasts, write everything to files.  python run.py [--offline]"""
 import csv, json, os, sys
 import pandas as pd
+import trader
 from engine import brief, collect, intel, plan, validate
 
 R = collect.ROOT
@@ -50,6 +51,9 @@ def main(offline=False, now=None):
         except Exception as e: status["summary"] = f"failed: {type(e).__name__} {str(e)[:80]}"
     fresh = pl["compass"]["as_of"] == pl["as_of"] or now.hour >= 12      # the tracker writes about an hour after the close; the log waits for it
     if not offline and fresh and str(status.get("btc", "")).startswith("ok"): plan.log(pl); plan.log_extra(pl)
+    if not offline:                                        # the paper accounts follow the plan; a fault is reported by the run failing, after everything is saved
+        try: trader.run(pl, now); status["live_test"] = "ok"
+        except Exception as e: status["live_test"] = f"failed: {type(e).__name__} {str(e)[:80]}"
     ch = intel.changes(obs, series, old.get("observations"), th["stance"], old.get("thesis", {}).get("stance"))
     if before.get("stage") and before["stage"] != pl["stage"]: ch.insert(0, dict(level="high", metric="plan", text=f"The plan moved to a new stage: {pl['headline']}"))
     ledger = intel.score(J("data/forecasts.json", []), price); W("data/forecasts.json", ledger)
@@ -74,6 +78,7 @@ def main(offline=False, now=None):
     s = os.environ.get("GITHUB_STEP_SUMMARY")
     if s: open(s, "a").write(f"## {pl['headline']}\n\nMarket view: {th['stance']}\n\nBitcoin ${th['price']:,.0f} on {th['as_of']}. {ok} of {len(status)} sources live.\n\n" + "\n".join(f"- {k}: {v}" for k, v in status.items()) + "\n")
     if not offline and str(status.get("btc", "")).startswith("failed"): sys.exit("No price source worked. Files were still written; see the list above.")
+    if status.get("live_test", "ok") != "ok": sys.exit(f"The live test {status['live_test']}")
     return out
 
 if __name__ == "__main__": main("--offline" in sys.argv)

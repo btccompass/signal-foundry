@@ -7,6 +7,8 @@ A daily macro view of Bitcoin: where it is in the four-year cycle, and what the 
 - `index.html`: the page
 - `run.py`, `engine/`: the daily job. `engine/plan.py` holds the plan's rules
 - `data/plan.json`: today's plan. `data/plan_log.csv`: the live record, one line a day, never rewritten
+- `trader.py`: the live test. Paper accounts that follow the plan by themselves at real prices. `data/paper.json` is the record; `data/paper_trades.csv` and `data/paper_log.csv` are copies of it. No real money
+- `engine/brief.py`: the daily summary. `data/brief.json` is its output
 - `data/latest.json`: market readings. `data/snapshots/`: every past day, kept as it was
 - `data/forecasts.json`: the forecast scoreboard. Add forecasts here; do not edit old ones
 - `research/library.json`: analyst profiles and tested claims, with sources
