@@ -140,3 +140,15 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-27 16:51 UTC,2026-12-27,stablecoins,279.0727,278.9411,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
 2026-12-27 17:46 UTC,2026-12-27,open_interest,35421.9905,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-27 17:46 UTC,2026-12-27,stablecoins,279.0751,278.9411,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-27 18:07 UTC,2026-12-27,open_interest,35195.8715,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-27 18:07 UTC,2026-12-27,dvol,62.1,61.16,,up,96,ok,Deribit,Price swings that options traders expect.
+2026-12-27 18:07 UTC,2026-12-27,stablecoins,279.077,278.9411,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-27 18:07 UTC,2026-12-22,us2y,4.85,4.86,%,down,87,ok,FRED,
+2026-12-27 18:07 UTC,2026-12-18,conditions,-0.438,-0.433,,down,48,ok,FRED,
+2026-12-27 18:07 UTC,2026-12-19,claims,181000.0,181000.0,,flat,1,ok,FRED,
+2026-12-27 18:07 UTC,2026-11-01,unemployment,4.0,4.1,%,down,44,ok,FRED,
+2026-12-27 18:07 UTC,2026-12-18,ecb,5905.921,5898.671,€bn,up,2,ok,FRED,
+2026-12-27 18:07 UTC,2026-11-01,boj,627463.3,626188.2,¥bn,up,6,ok,FRED,
+2026-12-27 18:07 UTC,2026-12-18,eurusd,1.0693,1.0713,,down,16,ok,FRED,
+2026-12-27 18:07 UTC,2026-12-18,usdjpy,161.67,161.64,,up,98,ok,FRED,
+2026-12-27 18:07 UTC,2026-12-20,volume,8.6381,9.8875,$bn,down,39,ok,Binance,

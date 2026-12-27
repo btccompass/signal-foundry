@@ -1,0 +1,293 @@
+{
+ "updated": "2026-12-27 18:07 UTC",
+ "as_of": "2026-12-26",
+ "lead": "Bitcoin is cheap and may be near its low, but money is still tight.",
+ "phase": "bottom",
+ "money": 0,
+ "where": [
+  "Bitcoin closed at $49,346 on 26 December 2026. That is -1% on the day, +5% on the week and -19% on the month.",
+  "It is 60% below its record close of $124,824, and 15% above the lowest close since then, $43,079 on 5 December 2026.",
+  "The plan says: Buy. 10 of the 17 indicators say cheap."
+ ],
+ "conditions": [
+  "6 of the 19 checks help Bitcoin, 8 hurt it and 5 are mixed or background.",
+  "Money is tight: the dollar is strong and central bank money is shrinking. It has been this way since 20 September 2026.",
+  "Bitcoin is cheap, but the trend is still down."
+ ],
+ "counts": {
+  "good": 6,
+  "bad": 8,
+  "mixed": 5
+ },
+ "questions": [
+  {
+   "q": "What time is it in the four-year cycle?",
+   "checks": [
+    {
+     "key": "season",
+     "name": "Season",
+     "now": "Lows form now",
+     "side": "good",
+     "text": "Past lows on daily closes came between November and January: in January 2015, December 2018 and November 2022."
+    },
+    {
+     "key": "low",
+     "name": "Time since the low",
+     "now": "21 days",
+     "side": "mixed",
+     "text": "The lowest daily close since the top is $43,079, on 5 December 2026. A low is only certain long after it."
+    }
+   ]
+  },
+  {
+   "q": "Is money getting easier or tighter?",
+   "checks": [
+    {
+     "key": "dollar",
+     "name": "US dollar",
+     "now": "125.9, average 121.3",
+     "side": "bad",
+     "text": "The broad dollar index is above its 20-week average. In each of the last four bear years, Bitcoin fell more while the dollar was strong."
+    },
+    {
+     "key": "global",
+     "name": "Central bank money",
+     "now": "$16.0 trillion",
+     "side": "bad",
+     "text": "The money put out by the US, European and Japanese central banks is down from $16.4 trillion three months ago. It started rising near each of the last three lows."
+    },
+    {
+     "key": "conditions",
+     "name": "Financial conditions",
+     "now": "Tighter",
+     "side": "bad",
+     "text": "The Chicago Fed's index of how easy it is to borrow and raise money has tightened over three months."
+    },
+    {
+     "key": "rates",
+     "name": "US interest rates",
+     "now": "Rises expected",
+     "side": "mixed",
+     "text": "The 2-year yield is 4.85% and the Fed's rate is 4.14%. The next Fed decision is on 27 January 2027. Cowen thinks Bitcoin tops when most people expect cuts, and bottoms when most expect rises."
+    }
+   ]
+  },
+  {
+   "q": "Are stocks and the economy holding up?",
+   "checks": [
+    {
+     "key": "stocks",
+     "name": "US stocks",
+     "now": "7,378",
+     "side": "bad",
+     "text": "The S&P 500 is below its 200-day average of 7,388, and 6% below its high. A large fall in stocks usually pulls Bitcoin down too."
+    },
+    {
+     "key": "economy",
+     "name": "Recession signs",
+     "now": "None yet",
+     "side": "good",
+     "text": "Unemployment is 4.0% and 181,000 people filed new jobless claims in the latest week."
+    },
+    {
+     "key": "credit",
+     "name": "Company debt stress",
+     "now": "3.55 points",
+     "side": "bad",
+     "text": "Risky companies pay this much more than the US government to borrow. It was 2.73 three months ago."
+    }
+   ]
+  },
+  {
+   "q": "Is the weekly trend up?",
+   "checks": [
+    {
+     "key": "band",
+     "name": "20-week average",
+     "now": "$70,947",
+     "side": "bad",
+     "text": "The last weekly close was below it. In a bear market this line acts as a ceiling, and in a bull market as a floor."
+    },
+    {
+     "key": "y50",
+     "name": "50-week average",
+     "now": "$71,338",
+     "side": "bad",
+     "text": "The last 7 weekly closes were below it. We wait for two in a row, because one close is often a false move."
+    },
+    {
+     "key": "d200",
+     "name": "200-day average",
+     "now": "$68,441",
+     "side": "bad",
+     "text": "The price is 28% below it."
+    }
+   ]
+  },
+  {
+   "q": "Is Bitcoin cheap?",
+   "checks": [
+    {
+     "key": "votes",
+     "name": "Our 17 indicators",
+     "now": "10 say cheap",
+     "side": "good",
+     "text": "0 say expensive. The plan buys at 10 or more cheap."
+    },
+    {
+     "key": "mvrv",
+     "name": "Price against what holders paid",
+     "now": "1.00 times",
+     "side": "good",
+     "text": "Under 1 means the average holder is losing money. Past lows formed there, though price often fell further first."
+    },
+    {
+     "key": "model",
+     "name": "Long-run growth line",
+     "now": "$75,916",
+     "side": "good",
+     "text": "The lowest line of Cowen's price model. The price is 35% below it. It can stay under it for months, so it is not a floor."
+    }
+   ]
+  },
+  {
+   "q": "What is the crowd doing?",
+   "checks": [
+    {
+     "key": "mood",
+     "name": "Fear & Greed",
+     "now": "16 of 100",
+     "side": "good",
+     "text": "The crowd is very afraid, as it is near lows."
+    },
+    {
+     "key": "volume",
+     "name": "Big sell-off",
+     "now": "Seen",
+     "side": "mixed",
+     "text": "The week ending 6 December 2026 traded 3.0 times the normal amount. Past lows came with a week like that."
+    },
+    {
+     "key": "stable",
+     "name": "Cash inside crypto",
+     "now": "$279 billion",
+     "side": "mixed",
+     "text": "Down 8% in three months. Our tests found this says little about where Bitcoin goes next."
+    }
+   ]
+  },
+  {
+   "q": "Bitcoin or other coins?",
+   "checks": [
+    {
+     "key": "dominance",
+     "name": "Bitcoin's share of crypto",
+     "now": "55%",
+     "side": "mixed",
+     "text": "Other coins usually lose against Bitcoin until money gets easy again. Right now 45% of the big ones are beating it. We hold only Bitcoin."
+    }
+   ]
+  }
+ ],
+ "looking": [
+  {
+   "done": false,
+   "what": "The low at $43,079 to hold for 40 days",
+   "why": "It has held for 21. A daily close below it means the low is not in."
+  },
+  {
+   "done": false,
+   "what": "The dollar under its 20-week average",
+   "why": "It needs to fall about 3.6% from here. After the last three lows this was a better time to buy than the plan's first signal."
+  },
+  {
+   "done": false,
+   "what": "Central bank money rising over three months",
+   "why": "This turned near each of the last three lows."
+  },
+  {
+   "done": false,
+   "what": "Two weekly closes above $70,947",
+   "why": "The 20-week average. After the last three lows it took 62 to 165 days."
+  },
+  {
+   "done": false,
+   "what": "Two weekly closes above $71,338",
+   "why": "The 50-week average. Then the bear market is probably over. In 2026 a rise to 9% above it still failed, so 15% above it would be better proof."
+  }
+ ],
+ "dates": [
+  {
+   "date": "2027-01-27",
+   "what": "Fed interest rate decision"
+  },
+  {
+   "date": "2029-10-01",
+   "what": "The plan's selling season starts"
+  }
+ ],
+ "going": [
+  {
+   "span": "Next three months",
+   "view": "Choppy, and it could test the low again",
+   "why": "In past times like this, the typical result three months later was -8%, and Bitcoin was higher 40% of the time. After its 4 earlier buys the price fell another 29% to 50%, which this time would mean about $23,000 to $32,000."
+  },
+  {
+   "span": "The year 2027",
+   "view": "A recovery year, with a weak late summer",
+   "why": "It is the year after a bear market. Past ones ended +34% in 2015, +94% in 2019 and +155% in 2023. August fell in all 3, so keep some money for August to October. Only 3 cases."
+  },
+  {
+   "span": "By late 2029",
+   "view": "The next top",
+   "why": "The last four tops came late in 2013, 2017, 2021 and 2025. Gains shrink each time: 112 times from low to top, then 21, then 8. Expect less than 8 this time."
+  }
+ ],
+ "wrong": "A daily close below $43,079 would mean the low is not in. The main danger is stocks: a fall of about 21% would take the S&P 500 to its 200-week average, and Bitcoin would probably fall with it.",
+ "changed": [],
+ "missing": [],
+ "sides": {
+  "season": "good",
+  "low": "mixed",
+  "dollar": "bad",
+  "global": "bad",
+  "conditions": "bad",
+  "rates": "mixed",
+  "stocks": "bad",
+  "economy": "good",
+  "credit": "bad",
+  "band": "bad",
+  "y50": "bad",
+  "d200": "bad",
+  "votes": "good",
+  "mvrv": "good",
+  "model": "good",
+  "mood": "good",
+  "volume": "mixed",
+  "stable": "mixed",
+  "dominance": "mixed"
+ },
+ "votes": 10,
+ "before": null,
+ "cowen": {
+  "as_of": "2026-12-25",
+  "points": [
+   "The four-year cycle is still working. Past lows came between 21 November and 14 January, so the bottom is forming now. He does not claim to know the day.",
+   "The fall of about 67% is inside the range he expected. He no longer insists on a lower low.",
+   "What could still push it lower is stocks. If the S&P 500 fell to its 200-week average, he sees Bitcoin at $30,000 to $40,000.",
+   "Selling in December of a year like this has usually been a mistake.",
+   "For 2027 he expects little strength until spring, a high around June or July, then a weak August and September.",
+   "Bitcoin first. Other coins keep losing against it until money gets loose again."
+  ],
+  "method": [
+   "Time first, price second. Compare this year with the same year of past cycles.",
+   "Look at money before charts: the dollar, interest rates and central banks.",
+   "Trust weekly closes, not daily moves. Wait for two in a row.",
+   "Buy in parts, and buy more as the risk falls. Nobody picks the exact day.",
+   "Do not borrow. You can be right and still be wiped out.",
+   "Each cycle gains less than the last, so doubt big price targets.",
+   "Name the price that proves you wrong before you start, and say so when it happens."
+  ],
+  "record": "He has been good at timing and bear markets, and poor at top prices and at how far rallies run."
+ }
+}
