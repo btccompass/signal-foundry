@@ -1,6 +1,12 @@
 [
  {
   "date": "2026-12-27",
+  "level": "data",
+  "metric": "dvol",
+  "text": "Implied volatility (DVOL) could not be collected"
+ },
+ {
+  "date": "2026-12-27",
   "level": "high",
   "metric": "mvrv",
   "text": "MVRV crossed below 1: the average holder is now at a loss"
