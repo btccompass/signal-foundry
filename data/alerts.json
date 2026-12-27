@@ -1,5 +1,23 @@
 [
  {
+  "date": "2026-12-27",
+  "level": "high",
+  "metric": "mvrv",
+  "text": "MVRV crossed below 1: the average holder is now at a loss"
+ },
+ {
+  "date": "2026-12-27",
+  "level": "high",
+  "metric": "realized_price",
+  "text": "Bitcoin closed below its realised price ($49,426)"
+ },
+ {
+  "date": "2026-12-27",
+  "level": "high",
+  "metric": "thesis",
+  "text": "The thesis changed from “Downtrend, getting cheaper” to “Downtrend, historically cheap: possible bottom, not confirmed”"
+ },
+ {
   "date": "2026-12-26",
   "level": "high",
   "metric": "mvrv",

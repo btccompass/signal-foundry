@@ -35,14 +35,16 @@ def main(offline=False, now=None):
     old = J("data/latest.json") or {}
     obs = intel.observations(price, src.title(), metrics, now)
     if old.get("mode") == "recorded" and not offline: old = {}       # the recorded starter snapshot is not a baseline
-    if not os.path.exists(f"{R}/data/strategies.json") or (now.weekday() == 6 and not offline): validate.main()
+    if not os.path.exists(f"{R}/data/strategies.json") or (now.weekday() == 6 and now.hour == 5 and not offline): validate.main()
     research = J("data/strategies.json")
     series = {**{k: v[2] for k, v in intel.price_series(price).items()}, **metrics}
     th = intel.thesis(obs, price, series, research)
     if not offline:
         try: status["compass"] = plan.update_compass()
         except Exception as e: status["compass"] = f"failed: {str(e)[:80]}"
-    pl = plan.build(now); before = J("data/plan.json") or {}; W("data/plan.json", pl)
+    pl = plan.build(now); before = J("data/plan.json") or {}
+    if before.get("live"): pl["live"] = before["live"]     # live.py refreshes this next
+    W("data/plan.json", pl)
     if not offline and str(status.get("btc", "")).startswith("ok"): plan.log(pl)
     ch = intel.changes(obs, series, old.get("observations"), th["stance"], old.get("thesis", {}).get("stance"))
     if before.get("stage") and before["stage"] != pl["stage"]: ch.insert(0, dict(level="high", metric="plan", text=f"The plan moved to a new stage: {pl['headline']}"))

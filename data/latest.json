@@ -1,28 +1,28 @@
 {
- "updated": "2026-12-26 15:26 UTC",
+ "updated": "2026-12-27 03:26 UTC",
  "mode": "live",
  "thesis": {
-  "stance": "Downtrend, getting cheaper",
+  "stance": "Downtrend, historically cheap: possible bottom, not confirmed",
   "confidence": "Medium",
   "confidence_basis": "6 of 6 evidence areas available; the evidence conflicts. This is a grade, not a probability.",
-  "price": 49907.12,
-  "as_of": "2026-12-25",
+  "price": 49345.75,
+  "as_of": "2026-12-26",
   "levels": {
    "cycle_low": 43079.0,
    "cycle_low_date": "2026-12-05",
-   "realised_price": 49433,
-   "sma200": 68503,
-   "sma365": 71944,
+   "realised_price": 49426,
+   "sma200": 68441,
+   "sma365": 71840,
    "support_band": 70947
   },
   "evidence_for_upside": [
    {
     "area": "Valuation",
-    "text": "MVRV is 1.01. Price is close to the average holder’s cost."
+    "text": "MVRV is 1.00. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
    },
    {
     "area": "Momentum",
-    "text": "Weekly RSI is 32, washed out."
+    "text": "Weekly RSI is 31, washed out."
    },
    {
     "area": "Macro",
@@ -30,13 +30,13 @@
    },
    {
     "area": "Sentiment",
-    "text": "Fear & Greed is 15: extreme fear."
+    "text": "Fear & Greed is 16: extreme fear."
    }
   ],
   "evidence_for_downside": [
    {
     "area": "Trend",
-    "text": "Price is below its 200-day average ($68,503), its 365-day average ($71,944) and the weekly support band ($70,947). The 200-day average is falling."
+    "text": "Price is below its 200-day average ($68,441), its 365-day average ($71,840) and the weekly support band ($70,947). The 200-day average is falling."
    },
    {
     "area": "Holders",
@@ -44,7 +44,7 @@
    },
    {
     "area": "Momentum",
-    "text": "Price is 17% lower than 30 days ago."
+    "text": "Price is 19% lower than 30 days ago."
    },
    {
     "area": "Macro",
@@ -71,11 +71,11 @@
     "support": [
      {
       "area": "Valuation",
-      "text": "MVRV is 1.01. Price is close to the average holder’s cost."
+      "text": "MVRV is 1.00. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
      },
      {
       "area": "Momentum",
-      "text": "Weekly RSI is 32, washed out."
+      "text": "Weekly RSI is 31, washed out."
      },
      {
       "area": "Macro",
@@ -83,13 +83,13 @@
      },
      {
       "area": "Sentiment",
-      "text": "Fear & Greed is 15: extreme fear."
+      "text": "Fear & Greed is 16: extreme fear."
      }
     ],
     "against": [
      {
       "area": "Trend",
-      "text": "Price is below its 200-day average ($68,503), its 365-day average ($71,944) and the weekly support band ($70,947). The 200-day average is falling."
+      "text": "Price is below its 200-day average ($68,441), its 365-day average ($71,840) and the weekly support band ($70,947). The 200-day average is falling."
      },
      {
       "area": "Holders",
@@ -97,7 +97,7 @@
      },
      {
       "area": "Momentum",
-      "text": "Price is 17% lower than 30 days ago."
+      "text": "Price is 19% lower than 30 days ago."
      },
      {
       "area": "Macro",
@@ -123,7 +123,7 @@
      "Net dollar liquidity"
     ],
     "confirm": [
-     "A daily close above the 200-day average ($68,503) after MVRV has been below 1",
+     "A daily close above the 200-day average ($68,441) after MVRV has been below 1",
      "A weekly close above the support band ($70,947)",
      "Realised price rising over 30 days"
     ],
@@ -133,19 +133,19 @@
    },
    "base": {
     "title": "Bottoming takes time",
-    "summary": "The trend decides until valuation reaches an extreme.",
+    "summary": "Price is cheap against past cycles but still in a downtrend. Expect a wide range and retests rather than a straight recovery.",
     "support": [
      {
       "area": "Valuation",
-      "text": "MVRV is 1.01. Price is close to the average holder’s cost."
+      "text": "MVRV is 1.00. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
      },
      {
       "area": "Sentiment",
-      "text": "Fear & Greed is 15: extreme fear."
+      "text": "Fear & Greed is 16: extreme fear."
      },
      {
       "area": "Trend",
-      "text": "Price is below its 200-day average ($68,503), its 365-day average ($71,944) and the weekly support band ($70,947). The 200-day average is falling."
+      "text": "Price is below its 200-day average ($68,441), its 365-day average ($71,840) and the weekly support band ($70,947). The 200-day average is falling."
      },
      {
       "area": "Holders",
@@ -164,19 +164,19 @@
      "200-day average"
     ],
     "confirm": [
-     "Closes stay between $43,079 and $68,503"
+     "Closes stay between $43,079 and $68,441"
     ],
     "invalid": [
-     "A daily close below $43,079 (bear case) or above $68,503 (bull case)"
+     "A daily close below $43,079 (bear case) or above $68,441 (bull case)"
     ]
    },
    "bear": {
     "title": "One more leg down",
-    "summary": "A break of the long-term averages would reopen lower levels.",
+    "summary": "After MVRV first fell below 1, price fell a further 0% to 58% within a year in the 5 earlier episodes.",
     "support": [
      {
       "area": "Trend",
-      "text": "Price is below its 200-day average ($68,503), its 365-day average ($71,944) and the weekly support band ($70,947). The 200-day average is falling."
+      "text": "Price is below its 200-day average ($68,441), its 365-day average ($71,840) and the weekly support band ($70,947). The 200-day average is falling."
      },
      {
       "area": "Holders",
@@ -184,7 +184,7 @@
      },
      {
       "area": "Momentum",
-      "text": "Price is 17% lower than 30 days ago."
+      "text": "Price is 19% lower than 30 days ago."
      },
      {
       "area": "Macro",
@@ -206,11 +206,11 @@
     "against": [
      {
       "area": "Valuation",
-      "text": "MVRV is 1.01. Price is close to the average holder’s cost."
+      "text": "MVRV is 1.00. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
      },
      {
       "area": "Momentum",
-      "text": "Weekly RSI is 32, washed out."
+      "text": "Weekly RSI is 31, washed out."
      },
      {
       "area": "Macro",
@@ -218,7 +218,7 @@
      },
      {
       "area": "Sentiment",
-      "text": "Fear & Greed is 15: extreme fear."
+      "text": "Fear & Greed is 16: extreme fear."
      }
     ],
     "watch": [
@@ -231,23 +231,39 @@
      "A daily close below $43,079"
     ],
     "invalid": [
-     "A daily close above the 200-day average ($68,503)"
+     "A daily close above the 200-day average ($68,441)"
     ]
    }
   }
  },
- "changes": [],
+ "changes": [
+  {
+   "level": "high",
+   "metric": "mvrv",
+   "text": "MVRV crossed below 1: the average holder is now at a loss"
+  },
+  {
+   "level": "high",
+   "metric": "realized_price",
+   "text": "Bitcoin closed below its realised price ($49,426)"
+  },
+  {
+   "level": "high",
+   "metric": "thesis",
+   "text": "The thesis changed from “Downtrend, getting cheaper” to “Downtrend, historically cheap: possible bottom, not confirmed”"
+  }
+ ],
  "observations": {
   "btc": {
    "metric": "btc",
    "label": "Bitcoin daily close",
-   "value": 49907.12,
+   "value": 49345.75,
    "unit": "$",
-   "previous": 49212.94,
-   "direction": "up",
+   "previous": 49907.12,
+   "direction": "down",
    "percentile_4y": 30,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -257,13 +273,13 @@
   "sma200": {
    "metric": "sma200",
    "label": "200-day average",
-   "value": 68502.8353,
+   "value": 68440.9141,
    "unit": "$",
-   "previous": 68568.7297,
+   "previous": 68502.8353,
    "direction": "down",
    "percentile_4y": 49,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -273,13 +289,13 @@
   "sma365": {
    "metric": "sma365",
    "label": "365-day average",
-   "value": 71943.9382,
+   "value": 71839.8586,
    "unit": "$",
-   "previous": 72046.1962,
+   "previous": 71943.9382,
    "direction": "down",
    "percentile_4y": 53,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -289,13 +305,13 @@
   "sma200w": {
    "metric": "sma200w",
    "label": "200-week average",
-   "value": 68803.1966,
+   "value": 68821.9009,
    "unit": "$",
-   "previous": 68784.1028,
+   "previous": 68803.1966,
    "direction": "up",
    "percentile_4y": 100,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -311,23 +327,23 @@
    "direction": "down",
    "percentile_4y": 52,
    "as_of": "2026-12-20",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
-   "age_days": 6,
+   "age_days": 7,
    "significance": "Cowen's band: support in bull markets, resistance in bear markets."
   },
   "rsi_d": {
    "metric": "rsi_d",
    "label": "RSI, 14-day",
-   "value": 49.1359,
+   "value": 47.6988,
    "unit": "",
-   "previous": 47.3132,
-   "direction": "up",
-   "percentile_4y": 44,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "previous": 49.1359,
+   "direction": "down",
+   "percentile_4y": 40,
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -337,13 +353,13 @@
   "rsi_w": {
    "metric": "rsi_w",
    "label": "RSI, 14-week",
-   "value": 32.1636,
+   "value": 31.4153,
    "unit": "",
    "previous": 27.2668,
    "direction": "up",
-   "percentile_4y": 5,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "percentile_4y": 4,
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -353,13 +369,13 @@
   "drawdown": {
    "metric": "drawdown",
    "label": "Below the all-time high close",
-   "value": -60.0182,
+   "value": -60.4679,
    "unit": "%",
-   "previous": -60.5743,
-   "direction": "up",
-   "percentile_4y": 12,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "previous": -60.0182,
+   "direction": "down",
+   "percentile_4y": 11,
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -369,13 +385,13 @@
   "vol30": {
    "metric": "vol30",
    "label": "Realised volatility, 30-day",
-   "value": 87.3922,
+   "value": 87.3749,
    "unit": "%",
-   "previous": 87.2994,
-   "direction": "up",
+   "previous": 87.3922,
+   "direction": "down",
    "percentile_4y": 100,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -385,13 +401,13 @@
   "mvrv": {
    "metric": "mvrv",
    "label": "MVRV ratio",
-   "value": 1.009,
+   "value": 0.9976,
    "unit": "x",
-   "previous": 0.9949,
-   "direction": "up",
+   "previous": 1.009,
+   "direction": "down",
    "percentile_4y": 3,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
@@ -401,13 +417,13 @@
   "mvrv_z": {
    "metric": "mvrv_z",
    "label": "MVRV Z-Score",
-   "value": 0.0141,
+   "value": -0.0038,
    "unit": "",
-   "previous": -0.008,
-   "direction": "up",
+   "previous": 0.0141,
+   "direction": "down",
    "percentile_4y": 3,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
@@ -417,13 +433,13 @@
   "realized_price": {
    "metric": "realized_price",
    "label": "Realised price",
-   "value": 49433.0502,
+   "value": 49426.4747,
    "unit": "$",
-   "previous": 49437.8199,
+   "previous": 49433.0502,
    "direction": "down",
    "percentile_4y": 64,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
@@ -433,13 +449,13 @@
   "puell": {
    "metric": "puell",
    "label": "Puell Multiple",
-   "value": 0.6066,
+   "value": 0.692,
    "unit": "x",
-   "previous": 0.5973,
+   "previous": 0.6066,
    "direction": "up",
-   "percentile_4y": 3,
-   "as_of": "2026-12-25",
-   "collected": "2026-12-26 15:26 UTC",
+   "percentile_4y": 10,
+   "as_of": "2026-12-26",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
@@ -449,13 +465,13 @@
   "fear_greed": {
    "metric": "fear_greed",
    "label": "Fear & Greed",
-   "value": 15.0,
+   "value": 16.0,
    "unit": "/100",
    "previous": 15.0,
-   "direction": "flat",
-   "percentile_4y": 9,
-   "as_of": "2026-12-26",
-   "collected": "2026-12-26 15:26 UTC",
+   "direction": "up",
+   "percentile_4y": 10,
+   "as_of": "2026-12-27",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Alternative.me",
    "url": "https://alternative.me/crypto/fear-and-greed-index/",
    "quality": "ok",
@@ -465,13 +481,13 @@
   "funding": {
    "metric": "funding",
    "label": "Perpetual funding, daily mean of 8h rates",
-   "value": 0.0015,
+   "value": 0.0022,
    "unit": "%",
-   "previous": 0.0008,
+   "previous": 0.0014,
    "direction": "up",
    "percentile_4y": null,
-   "as_of": "2026-12-26",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-27",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "OKX",
    "url": "https://www.okx.com/",
    "quality": "ok",
@@ -481,13 +497,13 @@
   "open_interest": {
    "metric": "open_interest",
    "label": "Open interest (OKX perpetual)",
-   "value": 35070.422,
+   "value": 34560.1786,
    "unit": "BTC",
    "previous": null,
    "direction": "flat",
    "percentile_4y": null,
-   "as_of": "2026-12-26",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-27",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "OKX",
    "url": "https://www.okx.com/",
    "quality": "ok",
@@ -497,13 +513,13 @@
   "dvol": {
    "metric": "dvol",
    "label": "Implied volatility (DVOL)",
-   "value": 60.8,
+   "value": 61.82,
    "unit": "",
-   "previous": 59.12,
+   "previous": 61.16,
    "direction": "up",
-   "percentile_4y": 94,
-   "as_of": "2026-12-26",
-   "collected": "2026-12-26 15:26 UTC",
+   "percentile_4y": 96,
+   "as_of": "2026-12-27",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "Deribit",
    "url": "https://www.deribit.com/",
    "quality": "ok",
@@ -513,13 +529,13 @@
   "stablecoins": {
    "metric": "stablecoins",
    "label": "Stablecoin supply",
-   "value": 278.9303,
+   "value": 279.0571,
    "unit": "$bn",
-   "previous": 278.8132,
+   "previous": 278.9411,
    "direction": "up",
    "percentile_4y": 68,
-   "as_of": "2026-12-26",
-   "collected": "2026-12-26 15:26 UTC",
+   "as_of": "2026-12-27",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "DefiLlama",
    "url": "https://defillama.com/stablecoins",
    "quality": "ok",
@@ -535,11 +551,11 @@
    "direction": "flat",
    "percentile_4y": 32,
    "as_of": "2026-12-22",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DFF",
    "quality": "ok",
-   "age_days": 4,
+   "age_days": 5,
    "significance": "The base price of money."
   },
   "us10y": {
@@ -551,11 +567,11 @@
    "direction": "flat",
    "percentile_4y": 97,
    "as_of": "2026-12-22",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DGS10",
    "quality": "ok",
-   "age_days": 4,
+   "age_days": 5,
    "significance": "Benchmark borrowing cost."
   },
   "real10y": {
@@ -567,11 +583,11 @@
    "direction": "down",
    "percentile_4y": 98,
    "as_of": "2026-12-22",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DFII10",
    "quality": "ok",
-   "age_days": 4,
+   "age_days": 5,
    "significance": "The return on safe assets after inflation. Rising is a headwind for Bitcoin."
   },
   "curve": {
@@ -583,11 +599,11 @@
    "direction": "up",
    "percentile_4y": 51,
    "as_of": "2026-12-24",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/T10Y2Y",
    "quality": "ok",
-   "age_days": 2,
+   "age_days": 3,
    "significance": "Below zero has often come before recessions, with long and variable lags."
   },
   "dollar": {
@@ -599,11 +615,11 @@
    "direction": "up",
    "percentile_4y": 90,
    "as_of": "2026-12-18",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DTWEXBGS",
    "quality": "ok",
-   "age_days": 8,
+   "age_days": 9,
    "significance": "A stronger dollar tightens global financial conditions."
   },
   "hy_spread": {
@@ -615,11 +631,11 @@
    "direction": "down",
    "percentile_4y": 93,
    "as_of": "2026-12-23",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
    "quality": "ok",
-   "age_days": 3,
+   "age_days": 4,
    "significance": "Stress in risky company debt. A sharp rise is a warning for all risk assets."
   },
   "fed_assets": {
@@ -631,11 +647,11 @@
    "direction": "up",
    "percentile_4y": 42,
    "as_of": "2026-12-16",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WALCL",
    "quality": "ok",
-   "age_days": 10,
+   "age_days": 11,
    "significance": "Part of the net liquidity sum."
   },
   "tga": {
@@ -647,11 +663,11 @@
    "direction": "up",
    "percentile_4y": 89,
    "as_of": "2026-12-16",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WDTGAL",
    "quality": "ok",
-   "age_days": 10,
+   "age_days": 11,
    "significance": "Cash the Treasury holds outside markets. Rising drains liquidity."
   },
   "rrp": {
@@ -663,11 +679,11 @@
    "direction": "down",
    "percentile_4y": 13,
    "as_of": "2026-12-24",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/RRPONTSYD",
    "quality": "ok",
-   "age_days": 2,
+   "age_days": 3,
    "significance": "Cash parked at the Fed."
   },
   "m2": {
@@ -679,11 +695,11 @@
    "direction": "down",
    "percentile_4y": 100,
    "as_of": "2026-11-30",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WM2NS",
    "quality": "ok",
-   "age_days": 26,
+   "age_days": 27,
    "significance": "Money supply. Moves slowly and is reported with a long delay."
   },
   "cpi": {
@@ -695,11 +711,11 @@
    "direction": "down",
    "percentile_4y": 98,
    "as_of": "2026-11-01",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/CPIAUCSL",
    "quality": "ok",
-   "age_days": 55,
+   "age_days": 56,
    "significance": "Drives what the Fed can do next."
   },
   "sp500": {
@@ -711,11 +727,11 @@
    "direction": "up",
    "percentile_4y": 87,
    "as_of": "2026-12-23",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/SP500",
    "quality": "ok",
-   "age_days": 3,
+   "age_days": 4,
    "significance": "Risk appetite in the largest market."
   },
   "net_liquidity": {
@@ -727,11 +743,11 @@
    "direction": "up",
    "percentile_4y": 24,
    "as_of": "2026-12-24",
-   "collected": "2026-12-26 15:26 UTC",
+   "collected": "2026-12-27 03:26 UTC",
    "source": "FRED, computed here",
    "url": "https://fred.stlouisfed.org/",
    "quality": "ok",
-   "age_days": 2,
+   "age_days": 3,
    "significance": "Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets."
   }
  },

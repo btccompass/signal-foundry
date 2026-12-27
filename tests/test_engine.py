@@ -66,6 +66,10 @@ class Plan(unittest.TestCase):
     def test_cycles_pair_each_long_with_its_short(self):
         i = pd.date_range("2030-01-01", periods=4); e = pd.Series([1., 3., 3.3, 3.3], i); T = [dict(date=str(d.date())) for d in i[:3]]; q = dict(opened="2030-01-02")
         self.assertEqual(plan.cycles(e, T, [q]), [dict(long_x=3.0, short_x=1.1, both_x=3.3, short=q)])
+    def test_live_readings_keep_last_value_when_a_source_fails(self):
+        import live
+        b = live.block(dict(mvrv=1.2, dom=60.0), dict(mvrv="0.95", fng="80", dom="55", m2="6"), pd.Timestamp("2030-01-01 05:00"))
+        self.assertEqual((b["buy_votes"], b["sell_votes"], b["kept"]), (2, 1, ["fng", "m2"]))
     def test_half_sell_money(self):
         i = pd.date_range("2030-01-01", periods=2); c = pd.Series([100., 80.], i); g = plan.trim_factor(c, [dict(i=0, price=100., end=1, why="oversold")]).prod(); self.assertAlmostEqual(g, .5 + .5 * (1 - 2 * validate.COST) * 100 / 80, places=9)
     def test_compass_strategy(self):
