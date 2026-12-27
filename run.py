@@ -45,7 +45,8 @@ def main(offline=False, now=None):
     pl = plan.build(now); before = J("data/plan.json") or {}
     if before.get("live"): pl["live"] = before["live"]     # live.py refreshes this next
     W("data/plan.json", pl)
-    if not offline and str(status.get("btc", "")).startswith("ok"): plan.log(pl); plan.log_extra(pl)
+    fresh = pl["compass"]["as_of"] == pl["as_of"] or now.hour >= 12      # the tracker writes about an hour after the close; the log waits for it
+    if not offline and fresh and str(status.get("btc", "")).startswith("ok"): plan.log(pl); plan.log_extra(pl)
     ch = intel.changes(obs, series, old.get("observations"), th["stance"], old.get("thesis", {}).get("stance"))
     if before.get("stage") and before["stage"] != pl["stage"]: ch.insert(0, dict(level="high", metric="plan", text=f"The plan moved to a new stage: {pl['headline']}"))
     ledger = intel.score(J("data/forecasts.json", []), price); W("data/forecasts.json", ledger)
