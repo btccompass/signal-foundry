@@ -112,33 +112,57 @@ class Summary(unittest.TestCase):
 
 class LiveTest(unittest.TestCase):
     """The paper accounts: every kind of order, and every way the data can go wrong."""
-    Q = lambda s, p=100.0: [dict(source="Kraken", bid=p, ask=p), dict(source="Coinbase", bid=p, ask=p)]
+    F, G = .001, .0005                                      # spot and futures fee
+    def Q(s, p=100.0): return {"Binance": (p, p), "OKX": (p, p), "Bitget": (p, p), "OKX futures": (p, p)}
     def pl(s, day="2027-01-01", own=True, half=False, short=False, extra=False, price=100.0, votes=None):
         return dict(as_of=day, price=price, stage="hold", compass=dict(as_of=votes or day), position=dict(owns=own), trim=dict(now={} if not half else dict(x=1), signal=None), short=dict(now=dict(x=1) if short else None, signal=None), extra=dict(on=extra, next=None))
     def now(s, day, h=0): return pd.Timestamp(day) + pd.Timedelta(days=1, hours=h, minutes=30)
-    def go(s, st, p=100.0, h=0, q=None, **k):
-        d = k.get("day", "2027-01-01"); return trader.step(st, s.pl(price=p, **k), s.Q(p) if q is None else q, s.now(d, h))
+    def go(s, st, p=100.0, h=0, q=None, rates=lambda a, b: (0.0, str(b)), **k):
+        d = k.get("day", "2027-01-01"); return trader.step(st, s.pl(price=p, **k), s.Q(p) if q is None else q, s.now(d, h), rates)
     def test_a_whole_cycle_adds_up(self):
-        f = trader.FEE; st, o, _ = self.go(None); a = st["accounts"]["plan"]; self.assertAlmostEqual(a["btc"], 10000 / 100 / (1 + f)); self.assertAlmostEqual(a["cash"], 0)
-        st, o, _ = self.go(st, 200, day="2027-01-02", half=True); a = st["accounts"]["plan"]; b = 100 / (1 + f); self.assertAlmostEqual(a["btc"], b / 2); self.assertAlmostEqual(a["cash"], b / 2 * 200 * (1 - f))
+        f, g = self.F, self.G; st, o, _ = self.go(None); a = st["accounts"]["plan"]; b = 100 / (1 + f); self.assertAlmostEqual(a["btc"], b); self.assertAlmostEqual(a["cash"], 0)
+        st, o, _ = self.go(st, 200, day="2027-01-02", half=True); a = st["accounts"]["plan"]; self.assertAlmostEqual(a["btc"], b / 2); self.assertAlmostEqual(a["cash"], b / 2 * 200 * (1 - f))
         st, o, _ = self.go(st, 160, day="2027-01-03"); a = st["accounts"]["plan"]; b2 = b / 2 + b / 2 * 200 * (1 - f) / 160 / (1 + f); self.assertAlmostEqual(a["btc"], b2); self.assertFalse(a["half"])
         st, o, _ = self.go(st, 300, day="2027-01-04", own=False); a = st["accounts"]["plan"]; c = b2 * 300 * (1 - f); self.assertAlmostEqual(a["cash"], c); self.assertEqual(a["btc"], 0)
-        st, o, _ = self.go(st, 300, day="2027-01-05", own=False, short=True); a = st["accounts"]; self.assertAlmostEqual(a["plan"]["cash"], c - c / 4 * f); self.assertIsNone(a["spot"]["short"])
-        st, o, _ = self.go(st, 150, day="2027-01-06"); a = st["accounts"]["plan"]; cost = c / 4 * .05 / 365.25; back = c - c / 4 * f + c / 4 - c / 8 * (1 + f) - cost; self.assertAlmostEqual(a["btc"], back / 150 / (1 + f), places=6); self.assertAlmostEqual(st["accounts"]["spot"]["btc"], c / 150 / (1 + f), places=6)
-        self.assertEqual([x["order"] for x in o if x["account"] == "plan"], ["Close the short", "Buy"]); self.assertEqual(st["accounts"]["hold"]["btc"], b)
-    def test_the_half_extra_is_borrowed_and_repaid(self):
-        st, *_ = self.go(None); st, o, _ = self.go(st, 100, day="2027-01-02", extra=True); l = st["accounts"]["extra"]["loan"]; b = 100 / (1 + trader.FEE); self.assertAlmostEqual(l["btc"], b / 2); self.assertIsNone(st["accounts"]["plan"]["loan"])
+        st, o, _ = self.go(st, 300, day="2027-01-05", own=False, short=True); a = st["accounts"]; self.assertAlmostEqual(a["plan"]["cash"], c - c / 4 * g); self.assertIsNone(a["spot"]["short"])
+        st, o, _ = self.go(st, 150, day="2027-01-06", rates=lambda x, y: (.001, str(y))); a = st["accounts"]["plan"]; got = .001 * c / 4 / 300 * 150; back = c - c / 4 * g + c / 4 - c / 8 * (1 + g) + got; self.assertAlmostEqual(a["btc"], back / 150 / (1 + f), places=6); self.assertAlmostEqual(st["accounts"]["spot"]["btc"], c / 150 / (1 + f), places=6)
+        self.assertEqual([x["order"] for x in o if x["account"] == "plan"], ["Close the short", "Buy"]); self.assertAlmostEqual(st["accounts"]["hold"]["btc"], b)
+    def test_the_half_extra_is_opened_and_closed(self):
+        st, *_ = self.go(None); st, o, _ = self.go(st, 100, day="2027-01-02", extra=True); l = st["accounts"]["extra"]["loan"]; b = 100 / (1 + self.F); self.assertAlmostEqual(l["btc"], b / 2); self.assertIsNone(st["accounts"]["plan"]["loan"])
         up, o, _ = self.go(st, 120, day="2027-01-03"); self.assertGreater(up["accounts"]["extra"]["btc"], b); dn, o, _ = self.go(st, 80, day="2027-01-03"); a = dn["accounts"]["extra"]; self.assertLess(a["btc"], b); self.assertGreaterEqual(a["cash"], -1e-9); self.assertIsNone(a["loan"])
         x, o, _ = self.go(st, 80, day="2027-01-03", own=False); self.assertEqual(x["accounts"]["extra"]["btc"], 0); self.assertGreater(x["accounts"]["extra"]["cash"], 0)
+    def test_every_order_goes_to_the_cheapest_exchange(self):
+        q = {"Binance": (99.9, 100.1), "OKX": (99.8, 100.0), "Bitget": (100.0, 100.2), "OKX futures": (100, 100)}; m = trader.market(q); self.assertEqual((m["buy_on"], m["ask"], m["sell_on"], m["bid"]), ("OKX", 100.0, "Bitget", 100.0))
+        keep = dict(trader.SPOT)
+        try: trader.SPOT["OKX"] = .008; m = trader.market(q); self.assertEqual((m["buy_on"], m["buy_fee"]), ("Binance", .001))        # a better price does not make up for a bigger fee
+        finally: trader.SPOT.update(keep)
+        q["OKX"] = (90, 90.1); m = trader.market(q); self.assertEqual(m["buy_on"], "Binance")                                     # too good to be true
+        self.assertIsNone(trader.market({"Binance": (100, 100), "OKX": (103, 103)})); self.assertIsNone(trader.market({"Binance": (100, 100), "OKX futures": (100, 100)}))
+    def test_funding_is_charged_once_and_caught_up(self):
+        ms = lambda t: str(int(pd.Timestamp(t).timestamp() * 1000)); rows = [dict(fundingTime=ms(t), realizedRate="0.0001", fundingRate="9") for t in pd.date_range("2026-12-20", "2027-01-05", freq="8h")]
+        class R:
+            def json(s): return dict(data=rows)
+        keep, trader.get = trader.get, lambda u: R()
+        try:
+            r, to = trader.funding("2027-01-02 00:30:00", pd.Timestamp("2027-01-03 00:30")); self.assertAlmostEqual(r, .0003); self.assertEqual(to, "2027-01-03 00:00:00"); self.assertEqual(trader.funding(to, pd.Timestamp("2027-01-03 05:00")), (0, to))
+            with self.assertRaises(RuntimeError): trader.funding("2026-12-01 00:30:00", pd.Timestamp("2027-01-03"))
+            st, *_ = self.go(None, rates=trader.funding); st, *_ = self.go(st, day="2027-01-02", extra=True, rates=trader.funding); b = st["accounts"]["extra"]["loan"]["btc"]
+            def down(a, b): raise RuntimeError("down")
+            st, *_ = self.go(st, h=9, day="2027-01-02", extra=True, rates=down); self.assertEqual(st["accounts"]["extra"]["loan"]["funding"], 0); self.assertEqual(st["problems"], [])
+            for h in (17, 18, 19): st, *_ = self.go(st, h=h, day="2027-01-02", extra=True, rates=trader.funding)
+            self.assertAlmostEqual(st["accounts"]["extra"]["loan"]["funding"], b * 100 * .0002)
+            held, o, _ = self.go(st, day="2027-01-03", rates=down); self.assertEqual((o, held["done"]), ([], "2027-01-02"))        # no closing without knowing the cost
+        finally: trader.get = keep
     def test_one_order_a_day_however_often_it_runs(self):
         st, o, row = self.go(None); self.assertEqual(len(o), 4); self.assertTrue(row)
         for h in range(1, 23): st, o, row = self.go(st, 100 + h, h=h); self.assertEqual((o, row), ([], None))
         self.assertEqual((st["days"], st["runs"]), (1, 23))
     def test_bad_data_places_nothing_and_the_next_good_run_catches_up(self):
-        st, *_ = self.go(None); sell = dict(day="2027-01-02", own=False); far = [dict(source="Kraken", bid=100, ask=100), dict(source="Coinbase", bid=103, ask=103)]
-        bad = [dict(q=[]), dict(q=self.Q()[:1]), dict(q=far), dict(q=self.Q(180)), dict(votes="2026-12-30"), dict(h=30)]
+        st, *_ = self.go(None); sell = dict(day="2027-01-02", own=False, short=True); far = {"Binance": (100, 100), "OKX": (103, 103), "OKX futures": (100, 100)}; nofut = {k: v for k, v in self.Q().items() if k != "OKX futures"}
+        bad = [dict(q={}), dict(q={"Binance": (100, 100)}), dict(q=far), dict(q=self.Q(180)), dict(q=nofut), dict(votes="2026-12-30"), dict(h=30)]
         for k in bad: n, o, row = self.go(st, **{**sell, **k}); self.assertEqual((o, row, n["done"]), ([], None, "2027-01-01"), k); self.assertTrue(n["problems"], k); self.assertEqual(n["accounts"], st["accounts"])
-        n, o, _ = self.go(n, **sell); self.assertEqual({x["order"] for x in o}, {"Sell everything"}); self.assertEqual(n["accounts"]["hold"]["btc"], st["accounts"]["hold"]["btc"])
+        n, o, _ = self.go(n, **sell); self.assertEqual({x["order"] for x in o}, {"Sell everything", "Open the short"}); self.assertEqual(n["accounts"]["hold"]["btc"], st["accounts"]["hold"]["btc"])
+        n, o, _ = self.go(st, day="2027-01-02", own=False, q=nofut); self.assertEqual(len(o), 3)                                  # futures are only needed when an order uses them
     def test_days_missed_in_an_outage_are_counted_and_caught_up(self):
         st, *_ = self.go(None); st, o, _ = self.go(st, day="2027-01-06", own=False, short=True); self.assertEqual((st["missed_days"], st["streak"]), (4, 1)); self.assertEqual([x["order"] for x in o if x["account"] == "plan"], ["Sell everything", "Open the short"])
     def test_a_crash_while_saving_repeats_nothing(self):
@@ -152,6 +176,7 @@ class LiveTest(unittest.TestCase):
             finally: os.replace = swap
             self.assertEqual(json.load(open(f"{t}/data/paper.json"))["done"], "2027-01-01"); st = trader.run(self.pl("2027-01-02", own=False), self.now("2027-01-02"), self.Q()); self.assertEqual(sum(x["order"] == "Sell everything" for x in st["trades"]), 3)
             os.remove(f"{t}/data/paper_trades.csv"); trader.run(self.pl("2027-01-02", own=False), self.now("2027-01-02", 1), self.Q()); self.assertEqual(sum(1 for _ in open(f"{t}/data/paper_trades.csv")), 8)
+            json.dump(dict(started="x"), open(f"{t}/data/paper.json", "w")); st = trader.run(self.pl(), self.now("2027-01-01"), self.Q()); self.assertEqual((len(st["trades"]), st["runs"]), (4, 1)); self.assertTrue(os.path.exists(f"{t}/data/paper_first_start.json"))
         finally: trader.ROOT = keep; shutil.rmtree(t)
     def test_past_orders_replayed_through_the_account_match_the_plan(self):
         """Every trade the plan ever made, sent through the live code at the same prices and fees, must land on the plan's own curve."""
@@ -159,9 +184,9 @@ class LiveTest(unittest.TestCase):
         sh += [cur] if cur else []; tm += [hf] if hf else []; H, S = np.zeros(len(c), bool), np.zeros(len(c), bool)
         for q in tm: H[q["i"]:q.get("end", len(c))] = True
         for q in sh: S[q["i"]:q.get("end", len(c))] = True
-        curve = plan.curve(c, own) * plan.short_factor(c, sh).cumprod() * plan.trim_factor(c, tm).cumprod(); a = trader.new_account(); worst = 0
+        curve = plan.curve(c, own) * plan.short_factor(c, sh).cumprod() * plan.trim_factor(c, tm).cumprod(); a = trader.new_account(); worst = 0; k = validate.COST
         for i, (t, p) in enumerate(c.items()):
-            q = dict(bid=p, ask=p); trader.follow(a, dict(own=bool(own.iloc[i]), half=H[i], short=S[i], extra=False), q, t, validate.COST); worst = max(worst, abs(trader.value(a, q, t) / 10000 / curve.iloc[i] - 1))
+            q = dict(bid=p, ask=p, mid=p, buy_fee=k, sell_fee=k, buy_on="", sell_on="", futures=dict(bid=p, ask=p, fee=k, on="")); trader.follow(a, dict(own=bool(own.iloc[i]), half=H[i], short=S[i], extra=False), q, t); worst = max(worst, abs(trader.value(a, q, t) / 10000 / curve.iloc[i] - 1))
         self.assertLess(worst, .003)
 
 class Macro(unittest.TestCase):
@@ -194,8 +219,8 @@ class Pipeline(unittest.TestCase):
         def get(url, tries=3):
             if any(x in url for x in down): raise RuntimeError("HTTP 451")
             if "bookTicker" in url: return Rp(j=dict(bidPrice=str(price - 1), askPrice=str(price + 1)))
-            if "kraken" in url: return Rp(j=dict(result=dict(XXBTZUSD=dict(b=[str(price - 1)], a=[str(price + 1)]))))
-            if "BTC-USD/ticker" in url: return Rp(j=dict(bid=str(price - 2), ask=str(price + 2)))
+            if "bitget" in url: return Rp(j=dict(data=[dict(bidPr=str(price - 2), askPr=str(price + 2))]))
+            if "market/ticker" in url: return Rp(j=dict(data=[dict(bidPx=str(price - 3), askPx=str(price + 3))]))
             if "binance.vision" in url: return Rp(j=[[ms(t), "0", "0", "0", str(price), "0", ms(t) + 6 * 86400000, "9e9"] for t in (days[-560::7] if "interval=1w" in url else pd.date_range(self.last + pd.Timedelta(days=1), now.normalize()))])
             if "btccompass" in url: return Rp("date_utc,btc_price,signal,value,neutral,risk\n" + "\n".join(f"{t.date()},1,x,{self.votes[0]},0,{self.votes[1]}" for t in pd.date_range("2026-12-26", now.normalize())))
             if "coinbase" in url: return Rp(j=[[int(t.timestamp()), 0, 0, 0, price] for t in days[-5:]])
