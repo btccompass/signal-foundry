@@ -123,6 +123,6 @@ jobs:
           EOF
           git config user.name "signal-foundry-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add index.html run.py engine/plan.py tests/test_engine.py data drafts
+          git add index.html run.py engine/plan.py tests data drafts
           git commit -m "Add the half extra as a test"
           git pull --rebase && git push
