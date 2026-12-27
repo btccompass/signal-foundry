@@ -15,7 +15,7 @@ Rules, decided at each daily close and carried out at the next close:
 
 Two earlier versions are still simulated and logged so the live record can show which held up.
 """
-import csv, io, os
+import csv, io, os, re
 import numpy as np, pandas as pd
 from . import validate as V
 from .collect import ROOT, get
@@ -151,9 +151,16 @@ def simulate_extra(c, own, off, avg):
     return held, bool(want[-1])
 
 def extra_growth(c, base, held):
-    """The plan's own curve plus the extra: borrowed money costs a yearly rate, and each change costs a fee."""
-    x = pd.Series(held.astype(float), c.index) * EXTRA_SHARE; r = c.pct_change().fillna(0); b = base.pct_change().fillna(0)
-    return (1 + b + x.shift(1).fillna(0) * (r - EXTRA_YEARLY_COST / 365.25) - x.diff().abs().fillna(x.iloc[0]) * V.COST).cumprod()
+    """The plan's own curve plus the extra. Each time, half the pot is borrowed once, kept untouched, and repaid on the way out."""
+    P, B, v, start = c.values, base.values, np.ones(len(c)), None
+    for i in range(len(c)):
+        if start is None: v[i] = v[i - 1] * B[i] / B[i - 1] if i else 1.0
+        else:
+            g = P[i] / P[start]; out = not held[i]
+            v[i] = pot * (B[i] / B[start] + EXTRA_SHARE * (g - 1 - EXTRA_YEARLY_COST * (i - start) / 365.25 - V.COST - (V.COST * g if out else 0)))
+            if out: start = None
+        if held[i] and start is None: start, pot = i, v[i]; v[i] = pot * (1 - EXTRA_SHARE * V.COST)
+    return pd.Series(v, c.index)
 
 def extra_compare(c, curves):
     """The plan with and without the extra, and plain holding, each from $10,000 at the start of the year."""
@@ -262,6 +269,14 @@ def growth(E, T, base="2018-01-01"):
     for q, x in zip(steps, [x["date"] for x in T if x["side"] == "buy" and x["date"] > first]): q["after_short"] = v("plan", x)
     return dict(since=first, steps=steps, today=v("plan", last), hold=v("hold", last), compass=v("compass", last))
 
+def shown(f, x, limits):
+    """The reading as text. One that would round onto a limit gets more digits, so 0.998 never reads as 1.00."""
+    t = f.format(x)
+    for more in range(1, 4):
+        if not any(x != abs(l) and f.format(abs(l)).lstrip("+") == t.lstrip("+-") for l in limits): break
+        t = re.sub(r"\.(\d)f", lambda m: f".{int(m[1]) + more}f", f).format(x)
+    return t
+
 def indicators(row):
     """Compass's own thresholds. Negative limits mean higher is better (dominance, money supply)."""
     out = []
@@ -275,7 +290,7 @@ def indicators(row):
             elif k == "m2": vote = "cheap" if x > 5 else "risky" if x < 0 else "neutral"
             elif k == "pi": vote = "cheap" if x < lo else "risky" if x >= hi else "neutral"
             else: vote = "cheap" if x < lo else "risky" if x > hi else "neutral"
-            rows.append(dict(name=name, what=what, value=f.format(x), vote=vote, cheap=limit(k, f, lo, 0), risky=limit(k, f, hi, 1)))
+            rows.append(dict(name=name, what=what, value=shown(f, x, (lo, hi)), vote=vote, cheap=limit(k, f, lo, 0), risky=limit(k, f, hi, 1)))
         out.append(dict(group=g, items=rows))
     return out
 
