@@ -1,0 +1,128 @@
+name: Publish update
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/publish-update.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: daily
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: btccompass/btccompass.github.io
+          path: .compass
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt "yfinance>=0.2.40"
+      - name: Apply changes
+        run: |
+          python3 - <<'PATCH'
+          def change(path, *pairs):
+              s = open(path, encoding="utf-8").read()
+              for a, b in pairs:
+                  assert s.count(a) == 1, (path, s.count(a), a)
+                  s = s.replace(a, b)
+              open(path, "w", encoding="utf-8").write(s)
+
+          change("engine/plan.py",
+          ("        Its record is mixed (5 of 7), so its trades are listed on the page.\n", """        Its record is mixed (5 of 7), so its trades are listed on the page.
+            EXTRA a test on paper, not part of the plan: half as much Bitcoin again, with borrowed money, while the plan holds
+                  everything and the daily close is above its 50-day average.
+          """),
+          ('TRIM_SHARE, TRIM_AVERAGE,', 'EXTRA_SHARE, EXTRA_AVERAGE, EXTRA_YEARLY_COST, EXTRA_START = .5, 50, .12, "2026-12-26"\nTRIM_SHARE, TRIM_AVERAGE,'),
+          ("def simulate_compass(c, votes):", '''def simulate_extra(c, own, off, avg):
+              """The test: decided at a daily close, carried out at the next one, and gone the moment the plan sells or half sells."""
+              free = (own.values > 0) & ~np.asarray(off, bool); want = (c > avg.reindex(c.index)).values & free
+              held = np.zeros(len(c), bool); held[1:] = want[:-1] & free[1:]
+              return held, bool(want[-1])
+
+          def extra_growth(c, base, held):
+              """The plan's own curve plus the extra: borrowed money costs a yearly rate, and each change costs a fee."""
+              x = pd.Series(held.astype(float), c.index) * EXTRA_SHARE; r = c.pct_change().fillna(0); b = base.pct_change().fillna(0)
+              return (1 + b + x.shift(1).fillna(0) * (r - EXTRA_YEARLY_COST / 365.25) - x.diff().abs().fillna(x.iloc[0]) * V.COST).cumprod()
+
+          def extra_block(c, base, held, want, avg, holding, half, first):
+              dt = lambda i: str(c.index[i].date()); e = extra_growth(c, base, held); d = np.diff(np.r_[0, held.astype(int), 0]); a, z = np.where(d == 1)[0], np.where(d == -1)[0]
+              s = pd.Timestamp(EXTRA_START); g = lambda q: float(q.iloc[-1] / q.loc[s]) if s in q.index else 1.0; t = e.index[-1]; on = bool(held[-1])
+              money = lambda q: round(float(q.iloc[-1] / q.loc[first] * 10000))
+              return dict(on=on, next="on" if want and not on else "off" if on and not want else None, average=round(float(avg.iloc[-1]), 2), average_days=EXTRA_AVERAGE, share_pct=round(EXTRA_SHARE * 100), yearly_cost_pct=round(EXTRA_YEARLY_COST * 100),
+                  blocked=None if holding and not half else "sold" if not holding else "half", since=dt(a[-1]) if on else None, start=EXTRA_START, days=max(0, int((t - s).days)),
+                  switched_on=int(sum(i > c.index.searchsorted(s) for i in a)), score=dict(extra=round((g(e) - 1) * 100, 2), plan=round((g(base) - 1) * 100, 2)),
+                  spells=[[dt(i), dt(min(j, len(c) - 1))] for i, j in zip(a, z)], past=dict(since_2015=stats(e, "2015-01-01"), today=money(e)))
+
+          def simulate_compass(c, votes):'''),
+          ("    sp, sc = daily_colours(", """    avg50 = full.rolling(EXTRA_AVERAGE).mean().reindex(c.index); now_off = off.copy()
+              for q in trims: now_off[q["end"]] = False                  # the day the half is bought back, the plan holds everything again
+              held, want = simulate_extra(c, own, now_off, avg50); gr = growth(E, T)
+              sp, sc = daily_colours("""),
+          ("        growth=growth(E, T), ", '        extra=extra_block(c, E["plan"], held, want, avg50, holding, bool(half), gr["since"]), growth=gr, '),
+          ("def log(o):", '''def log_extra(o):
+              """One line a day for the test, never rewritten."""
+              p = f"{ROOT}/data/extra_log.csv"; new = not os.path.exists(p); q = o["extra"]
+              if not new:
+                  with open(p, encoding="utf-8") as f:
+                      if o["as_of"] in {r["date"] for r in csv.DictReader(f)}: return False
+              with open(p, "a", newline="", encoding="utf-8") as f:
+                  w = csv.writer(f)
+                  if new: w.writerow(["date", "price", "average_50d", "extra_on", "next", "plan_pct", "plan_with_extra_pct", "written"])
+                  w.writerow([o["as_of"], o["price"], q["average"], int(q["on"]), q["next"] or "", q["score"]["plan"], q["score"]["extra"], o["updated"]])
+              return True
+
+          def log(o):'''))
+
+          change("run.py", ('startswith("ok"): plan.log(pl)', 'startswith("ok"): plan.log(pl); plan.log_extra(pl)'))
+
+          change("index.html",
+          ("--W:#8b7cf0;", "--W:#8b7cf0;--E:#d3e34f;"),
+          ("</style>", """#xt{display:grid;grid-template-columns:auto 1fr 1fr;gap:14px 44px;align-items:start;margin-top:22px;padding:22px 20px;border:2px dashed var(--c);border-radius:12px}#xt h3{font-size:46px;line-height:1;font-weight:800;color:var(--c)}#xt p b{display:block;font-size:14px;font-weight:400;color:var(--soft)}@media(max-width:760px){#xt{grid-template-columns:1fr}}
+          </style>"""),
+          ("""<section><h2>The 17 indicators</h2>""", """<section id="xs"><h2>On test: half extra</h2><p id="xw"></p><div id="xt"></div></section>
+          <section><h2>The 17 indicators</h2>"""),
+          ("""<section><h2>What to be careful of</h2>""", """<section id="xp"><h2>On test: half extra</h2><p>The same past prices, with the extra added. It is a test, not part of the plan.</p><table class="r" id="xc"></table><p class="soft" style="margin-top:12px">Includes fees and the cost of borrowing.</p></section>
+          <section><h2>What to be careful of</h2>"""),
+          ("hero();plan();gauges();", "hero();plan();extra();gauges();"),
+          ("const M={", """function extra(){const q=P.extra;$("xs").hidden=$("xp").hidden=!q;if(!q)return;const a=q.average,sg=n=>(n<0?"":"+")+n.toFixed(1)+"%",far=Math.round((a/P.price-1)*100),st=q.next==="on"?"Turning on":q.next==="off"?"Turning off":q.on?"On":"Off";
+           $("xt").style.setProperty("--c",v(q.on||q.next==="on"?"E":"H"));$("xw").textContent=`An idea we are testing on paper. While the plan holds everything and the price is trending up, it borrows to hold ${q.share_pct}% more Bitcoin. Do not act on it yet.`;
+           const why=q.next==="on"?"The last close was above the average, so the test adds the extra at the next daily close.":q.next==="off"?"The test drops the extra at the next daily close.":q.on?`On since ${dm(q.since)}. It goes off after a close below ${usd(a)}.`:q.blocked==="sold"?"The plan is out of Bitcoin, so there is no extra.":q.blocked==="half"?"The plan has sold half, so there is no extra.":`It goes on after a close above ${usd(a)}${far>0?`, about ${far}% higher`:""}.`;
+           $("xt").innerHTML=`<h3>${st}</h3><p><b>Signal: the ${q.average_days}-day average</b>The last close was ${usd(P.price)}. The average is ${usd(a)}. ${why}</p><p><b>Live test since ${dm(q.start)}</b>Plan with the extra ${sg(q.score.extra)}. Plan alone ${sg(q.score.plan)}. Switched on ${q.switched_on} ${q.switched_on===1?"time":"times"}.</p>`;
+           const k=z=>"$"+(Math.round(z/1000)*1000).toLocaleString("en-US"),p=P.tested.find(t=>t.id==="plan").since_2015,e=q.past.since_2015;$("xc").innerHTML="<tr><th></th><th>With the extra</th><th>The plan</th></tr>"+[[`$10,000 put in on ${dm(P.growth.since)}`,k(q.past.today),k(P.growth.today)],["Average growth a year since 2015",e.per_year_pct+"%",p.per_year_pct+"%"],["Worst fall since 2015",e.worst_fall_pct+"%",p.worst_fall_pct+"%"]].map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td>${r[2]}</td></tr>`).join("")}
+          const M={"""),
+          ("let V=[];function ranges()", "let XB=false,V=[];function ranges()"),
+          ("""<button data-r="${i}">${q[0]}</button>`).join("")}""", """<button data-r="${i}">${q[0]}</button>`).join("")+(P.extra?`<button data-x="1">Show the half extra test</button>`:"")}"""),
+          ("""$("range").querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",i===R));""", """$("range").querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",b.dataset.x?XB:i===R));"""),
+          (""" if(fut){const s=di(""", """ if(XB)P.extra.spells.forEach(q=>o+=band(di(q[0]),di(q[1]),"E",.3));
+           if(fut){const s=di("""),
+          ("""Weak spell, held</span>`;""", """Weak spell, held</span>`+(XB?`<span style="--c:${v("E")}">Half extra on (test)</span>`:"");"""),
+          ("""if(b){R=+b.dataset.r;plot()}""", """if(b){if(b.dataset.x)XB=!XB;else R=+b.dataset.r;plot()}"""),
+          ('"A short can lose more than you put in, and the price can jump past the exit.",', '"A short can lose more than you put in, and the price can jump past the exit.",...(P.extra?["Borrowing makes every fall bigger. The half extra is only a test on paper, and most of its past trades lost a little."]:[]),'))
+
+          change("tests/test_engine.py", ("    def test_half_sell_money(self):", "\n".join(["    def test_extra_waits_a_day_and_leaves_with_the_plan(self):",
+          "        ix = pd.date_range('2024-01-01', periods=8); c = pd.Series([10, 12, 12, 9, 12, 12, 12, 12.], ix); own = pd.Series([1, 1, 1, 1, 1, 1, 0, 0.], ix); avg = pd.Series(10.5, ix)",
+          "        held, want = plan.simulate_extra(c, own, np.zeros(8, bool), avg); self.assertEqual(held.astype(int).tolist(), [0, 0, 1, 1, 0, 1, 0, 0]); self.assertFalse(want)",
+          "        held, _ = plan.simulate_extra(c, own, np.array([0, 0, 1, 1, 0, 0, 0, 0]), avg); self.assertEqual(held.astype(int).tolist(), [0, 0, 0, 0, 0, 1, 0, 0])",
+          "        flat = pd.Series(1.0, ix); g = plan.extra_growth(pd.Series([10, 10, 11, 11.], ix[:4]), flat[:4], np.array([0, 1, 0, 0], bool)); self.assertAlmostEqual(g.iloc[-1], (1 - .5 * .0015) * (1 + .5 * (.1 - .12 / 365.25) - .5 * .0015))",
+          "    def test_half_sell_money(self):"])))
+          PATCH
+      - run: python run.py
+      - run: python live.py .compass
+      - run: python -m unittest discover -s tests
+      - name: Save
+        run: |
+          python3 - <<'EOF'
+          import json, re
+          s = open("index.html", encoding="utf-8").read(); a = s.index('{"plan":'); b = s.index("</script>", a)
+          d = json.dumps(dict(plan=json.load(open("data/plan.json", encoding="utf-8"))), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+          open("index.html", "w", encoding="utf-8").write(s[:a] + d + s[b:])
+          EOF
+          git config user.name "signal-foundry-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.html run.py engine/plan.py tests/test_engine.py data drafts
+          git commit -m "Add the half extra as a test"
+          git pull --rebase && git push
