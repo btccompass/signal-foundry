@@ -37,20 +37,20 @@
   }
  },
  "done": "2026-12-26",
- "runs": 2,
+ "runs": 3,
  "held_back": 0,
  "days": 1,
  "missed_days": 0,
  "streak": 1,
  "values": {
-  "spot": 9999.25,
-  "plan": 9999.25,
-  "extra": 9999.25,
-  "hold": 9999.25
+  "spot": 9996.16,
+  "plan": 9996.16,
+  "extra": 9996.16,
+  "hold": 9996.16
  },
- "price": 50208.19,
- "priced": "2026-12-27 19:01 UTC",
- "updated": "2026-12-27 19:01 UTC",
+ "price": 50192.65,
+ "priced": "2026-12-27 19:50 UTC",
+ "updated": "2026-12-27 19:50 UTC",
  "problems": [],
  "holds": {
   "own": true,
