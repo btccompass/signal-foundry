@@ -155,6 +155,29 @@ def extra_growth(c, base, held):
     x = pd.Series(held.astype(float), c.index) * EXTRA_SHARE; r = c.pct_change().fillna(0); b = base.pct_change().fillna(0)
     return (1 + b + x.shift(1).fillna(0) * (r - EXTRA_YEARLY_COST / 365.25) - x.diff().abs().fillna(x.iloc[0]) * V.COST).cumprod()
 
+def extra_compare(c, curves):
+    """The plan with and without the extra, and plain holding, each from $10,000 at the start of the year."""
+    out = []
+    for y in (2018, 2023):
+        a = pd.Timestamp(y - 1, 12, 31); rows = {}
+        for n, q in curves.items():
+            e = q.loc[a:]; r = stats(q, a); rows[n] = dict(today=round(float(e.iloc[-1] / e.iloc[0] * 10000)), per_year_pct=r["per_year_pct"], worst_fall_pct=r["worst_fall_pct"])
+        keep = [i for i in range(len(e)) if i % 7 == 0 or i == len(e) - 1]
+        out.append(dict(year=y, start=str(a.date()), **rows, dates=[str(e.index[i].date()) for i in keep], lines={n: [round(float(q.loc[a:].iloc[i] / q.loc[a] * 10000)) for i in keep] for n, q in curves.items()}))
+    return out
+
+def extra_years(curves):
+    g = {n: q.groupby(q.index.year).last() for n, q in curves.items()}
+    return [dict(year=int(y), **{n: round((float(q[y] / q[y - 1]) - 1) * 100) for n, q in g.items()}) for y in g["plan"].index if y >= 2018]
+
+def extra_trades(c, a, z, on):
+    """What each extra did to the borrowed money itself, after fees and the cost of borrowing."""
+    out = []
+    for i, j in zip(a, z):
+        j = min(j, len(c) - 1); live = on and i == a[-1]; p, q = float(c.iloc[i]), float(c.iloc[j])
+        out.append(dict(start=str(c.index[i].date()), end=None if live else str(c.index[j].date()), price=round(p, 2), end_price=round(q, 2), pct=round((q / p - 1 - EXTRA_YEARLY_COST * (j - i) / 365.25 - V.COST * (1 if live else 2)) * 100, 1)))
+    return out
+
 def extra_block(c, base, held, want, avg, holding, half, first):
     dt = lambda i: str(c.index[i].date()); e = extra_growth(c, base, held); d = np.diff(np.r_[0, held.astype(int), 0]); a, z = np.where(d == 1)[0], np.where(d == -1)[0]
     s = pd.Timestamp(EXTRA_START); g = lambda q: float(q.iloc[-1] / q.loc[s]) if s in q.index else 1.0; t = e.index[-1]; on = bool(held[-1])
@@ -162,7 +185,7 @@ def extra_block(c, base, held, want, avg, holding, half, first):
     return dict(on=on, next="on" if want and not on else "off" if on and not want else None, average=round(float(avg.iloc[-1]), 2), average_days=EXTRA_AVERAGE, share_pct=round(EXTRA_SHARE * 100), yearly_cost_pct=round(EXTRA_YEARLY_COST * 100),
         blocked=None if holding and not half else "sold" if not holding else "half", since=dt(a[-1]) if on else None, start=EXTRA_START, days=max(0, int((t - s).days)),
         switched_on=int(sum(i > c.index.searchsorted(s) for i in a)), score=dict(extra=round((g(e) - 1) * 100, 2), plan=round((g(base) - 1) * 100, 2)),
-        spells=[[dt(i), dt(min(j, len(c) - 1))] for i, j in zip(a, z)], past=dict(since_2015=stats(e, "2015-01-01"), today=money(e)))
+        trades=extra_trades(c, a, z, on), years=extra_years(dict(extra=e, plan=base, hold=c)), compare=extra_compare(c, dict(extra=e, plan=base, hold=c)), past=dict(since_2015=stats(e, "2015-01-01"), today=money(e)))
 
 def simulate_compass(c, votes):
     """BTC Compass's own strategy: buy at 10+ buy votes, keep until 5+ sell votes, then stay out until the next buy."""

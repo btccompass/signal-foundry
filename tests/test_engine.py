@@ -75,6 +75,10 @@ class Plan(unittest.TestCase):
         held, want = plan.simulate_extra(c, own, np.zeros(8, bool), avg); self.assertEqual(held.astype(int).tolist(), [0, 0, 1, 1, 0, 1, 0, 0]); self.assertFalse(want)
         held, _ = plan.simulate_extra(c, own, np.array([0, 0, 1, 1, 0, 0, 0, 0]), avg); self.assertEqual(held.astype(int).tolist(), [0, 0, 0, 0, 0, 1, 0, 0])
         flat = pd.Series(1.0, ix); g = plan.extra_growth(pd.Series([10, 10, 11, 11.], ix[:4]), flat[:4], np.array([0, 1, 0, 0], bool)); self.assertAlmostEqual(g.iloc[-1], (1 - .5 * .0015) * (1 + .5 * (.1 - .12 / 365.25) - .5 * .0015))
+    def test_extra_comparison_matches_its_parts(self):
+        ix = pd.date_range('2014-12-31', '2024-01-10'); c = pd.Series(np.linspace(100, 300, len(ix)), ix); e = c / c.iloc[0]; q = plan.extra_compare(c, dict(extra=e ** 2, plan=e, hold=c))
+        self.assertEqual([r['year'] for r in q], [2018, 2023]); g = c.iloc[-1] / c['2017-12-31']; self.assertEqual(q[0]['plan']['today'], round(1e4 * g)); self.assertEqual(q[0]['extra']['today'], round(1e4 * g * g)); self.assertEqual(q[0]['lines']['plan'][-1], q[0]['plan']['today']); self.assertEqual(len(q[0]['dates']), len(q[0]['lines']['hold']))
+        t = plan.extra_trades(pd.Series([100, 110, 121.], ix[:3]), [0, 1], [1, 3], True); self.assertEqual(t[0]['pct'], round(10 - .3 - 12 / 365.25, 1)); self.assertIsNone(t[1]['end'])
     def test_half_sell_money(self):
         i = pd.date_range("2030-01-01", periods=2); c = pd.Series([100., 80.], i); g = plan.trim_factor(c, [dict(i=0, price=100., end=1, why="oversold")]).prod(); self.assertAlmostEqual(g, .5 + .5 * (1 - 2 * validate.COST) * 100 / 80, places=9)
     def test_compass_strategy(self):
