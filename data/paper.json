@@ -1,55 +1,60 @@
 {
- "started": "2026-12-27 18:35 UTC",
+ "version": 2,
+ "started": "2026-12-27 18:48 UTC",
  "start_plan_date": "2026-12-26",
  "accounts": {
   "spot": {
-   "cash": 1.4210854715202004e-13,
-   "btc": 0.19797082752566114,
+   "cash": 0.0,
+   "btc": 0.19915577155460346,
    "half": false,
    "loan": null,
    "short": null,
-   "fees": 79.36507936507937
+   "fees": 9.990009990009993
   },
   "plan": {
-   "cash": 1.4210854715202004e-13,
-   "btc": 0.19797082752566114,
+   "cash": 0.0,
+   "btc": 0.19915577155460346,
    "half": false,
    "loan": null,
    "short": null,
-   "fees": 79.36507936507937
+   "fees": 9.990009990009993
   },
   "extra": {
-   "cash": 1.4210854715202004e-13,
-   "btc": 0.19797082752566114,
+   "cash": 0.0,
+   "btc": 0.19915577155460346,
    "half": false,
    "loan": null,
    "short": null,
-   "fees": 79.36507936507937
+   "fees": 9.990009990009993
   },
   "hold": {
-   "cash": 1.4210854715202004e-13,
-   "btc": 0.19797082752566114,
+   "cash": 0.0,
+   "btc": 0.19915577155460346,
    "half": false,
    "loan": null,
    "short": null,
-   "fees": 79.36507936507937
+   "fees": 9.990009990009993
   }
  },
  "done": "2026-12-26",
- "runs": 2,
+ "runs": 1,
  "held_back": 0,
  "days": 1,
  "missed_days": 0,
  "streak": 1,
  "values": {
-  "spot": 9917.79,
-  "plan": 9917.79,
-  "extra": 9917.79,
-  "hold": 9917.79
+  "spot": 9991.64,
+  "plan": 9991.64,
+  "extra": 9991.64,
+  "hold": 9991.64
  },
- "price": 50097.25,
- "priced": "2026-12-27 18:38 UTC",
- "updated": "2026-12-27 18:38 UTC",
+ "price": 50169.99,
+ "priced": "2026-12-27 18:48 UTC",
+ "cheapest": {
+  "buy": "Bitget",
+  "sell": "OKX"
+ },
+ "updated": "2026-12-27 18:48 UTC",
  "problems": [],
  "holds": {
   "own": true,
@@ -60,67 +65,67 @@
  "next": [],
  "trades": [
   {
-   "time": "2026-12-27 18:35 UTC",
+   "time": "2026-12-27 18:48 UTC",
    "account": "spot",
    "order": "Buy",
-   "btc": 0.19797083,
-   "price": 50111.6,
-   "dollars": 9920.63,
-   "fee": 79.37,
+   "btc": 0.19915577,
+   "price": 50161.79,
+   "dollars": 9990.01,
+   "fee": 9.99,
+   "source": "Bitget",
    "plan_date": "2026-12-26",
-   "plan_price": 49345.75,
-   "source": "Kraken"
+   "plan_price": 49345.75
   },
   {
-   "time": "2026-12-27 18:35 UTC",
+   "time": "2026-12-27 18:48 UTC",
    "account": "plan",
    "order": "Buy",
-   "btc": 0.19797083,
-   "price": 50111.6,
-   "dollars": 9920.63,
-   "fee": 79.37,
+   "btc": 0.19915577,
+   "price": 50161.79,
+   "dollars": 9990.01,
+   "fee": 9.99,
+   "source": "Bitget",
    "plan_date": "2026-12-26",
-   "plan_price": 49345.75,
-   "source": "Kraken"
+   "plan_price": 49345.75
   },
   {
-   "time": "2026-12-27 18:35 UTC",
+   "time": "2026-12-27 18:48 UTC",
    "account": "extra",
    "order": "Buy",
-   "btc": 0.19797083,
-   "price": 50111.6,
-   "dollars": 9920.63,
-   "fee": 79.37,
+   "btc": 0.19915577,
+   "price": 50161.79,
+   "dollars": 9990.01,
+   "fee": 9.99,
+   "source": "Bitget",
    "plan_date": "2026-12-26",
-   "plan_price": 49345.75,
-   "source": "Kraken"
+   "plan_price": 49345.75
   },
   {
-   "time": "2026-12-27 18:35 UTC",
+   "time": "2026-12-27 18:48 UTC",
    "account": "hold",
    "order": "Buy",
-   "btc": 0.19797083,
-   "price": 50111.6,
-   "dollars": 9920.63,
-   "fee": 79.37,
+   "btc": 0.19915577,
+   "price": 50161.79,
+   "dollars": 9990.01,
+   "fee": 9.99,
+   "source": "Bitget",
    "plan_date": "2026-12-26",
-   "plan_price": 49345.75,
-   "source": "Kraken"
+   "plan_price": 49345.75
   }
  ],
  "log": [
   {
    "date": "2026-12-26",
-   "price": 50111.55,
-   "spot": 9920.63,
-   "plan": 9920.63,
-   "extra": 9920.63,
-   "hold": 9920.63,
+   "price": 50169.99,
+   "spot": 9991.64,
+   "plan": 9991.64,
+   "extra": 9991.64,
+   "hold": 9991.64,
    "owns": 1,
    "half": 0,
    "short": 0,
    "extra_on": 0,
-   "written": "2026-12-27 18:35 UTC"
+   "written": "2026-12-27 18:48 UTC"
   }
  ]
 }
