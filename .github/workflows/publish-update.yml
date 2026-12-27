@@ -1,0 +1,96 @@
+name: Publish update
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/publish-update.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: daily
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: btccompass/btccompass.github.io
+          path: .compass
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt "yfinance>=0.2.40"
+      - name: Apply changes
+        run: |
+          cat > live.py <<'EOF'
+          """Hourly readings of the 17 indicators for the page. The plan itself still decides on the daily close.  python live.py path/to/compass"""
+          import csv, importlib.util, json, sys
+          import pandas as pd
+          from engine import plan
+
+          R = plan.ROOT
+          def readings(folder):
+              """Runs the indicator bot's own formulas without touching its log. A source that fails keeps its last logged value."""
+              sys.path.insert(0, folder); spec = importlib.util.spec_from_file_location("consensus_bot", f"{folder}/consensus_bot.py")
+              bot = importlib.util.module_from_spec(spec); spec.loader.exec_module(bot)
+              now = {r["key"]: r["raw"] for r in bot.evaluate() if r["raw"] is not None}
+              last = list(csv.DictReader(open(f"{folder}/signal_history.csv", encoding="utf-8")))[-1]
+              return now, last
+
+          def block(now, last, when):
+              row = {**last, **now}; groups = plan.indicators(row); votes = [i["vote"] for g in groups for i in g["items"]]
+              old = sorted(k for k in last if k in {x[0] for _, items in plan.GROUPS for x in items} and k not in now)
+              return dict(updated=when.strftime("%Y-%m-%d %H:%M UTC"), buy_votes=votes.count("cheap"), sell_votes=votes.count("risky"), kept=old, indicators=groups)
+
+          def main(folder):
+              now, last = readings(folder)
+              if len(now) < 9: sys.exit(f"Only {len(now)} readings worked, so the page keeps the last ones.")
+              p = f"{R}/data/plan.json"; q = json.load(open(p, encoding="utf-8")); q["live"] = block(now, last, pd.Timestamp.now(tz="UTC").tz_localize(None))
+              with open(p, "w", encoding="utf-8") as f: json.dump(q, f, indent=1, ensure_ascii=False, default=lambda x: x.item())
+              print(q["live"]["buy_votes"], "cheap,", q["live"]["sell_votes"], "expensive; kept from the log:", q["live"]["kept"])
+
+          if __name__ == "__main__": main(sys.argv[1])
+          EOF
+          python3 - <<'EOF'
+          def change(path, *pairs):
+              s = open(path, encoding="utf-8").read()
+              for a, b in pairs:
+                  assert s.count(a) == 1, (path, s.count(a), a)
+                  s = s.replace(a, b)
+              open(path, "w", encoding="utf-8").write(s)
+          change("run.py", ("now.weekday() == 6 and not offline", "now.weekday() == 6 and now.hour == 5 and not offline"),
+              ('or {}; W("data/plan.json", pl)', 'or {}\n    if before.get("live"): pl["live"] = before["live"]     # live.py refreshes this next\n    W("data/plan.json", pl)'))
+          t = "    def test_half_sell_money(self):"
+          change("tests/test_engine.py", (t, "\n".join(["    def test_live_readings_keep_last_value_when_a_source_fails(self):", "        import live",
+              '        b = live.block(dict(mvrv=1.2, dom=60.0), dict(mvrv="0.95", fng="80", dom="55", m2="6"), pd.Timestamp("2030-01-01 05:00"))',
+              '        self.assertEqual((b["buy_votes"], b["sell_votes"], b["kept"]), (2, 1, ["fng", "m2"]))', t])))
+          change("index.html",
+              ("function hero(){const k=P.compass,n=k.buy_votes,need=k.buy_needed,I=(k.indicators||[])", "const now=()=>P.live&&Date.now()-when(P.live.updated)<108e5?P.live:P.compass;\nfunction hero(){const k=P.compass,v0=k.buy_votes,L=now(),n=L.buy_votes,need=k.buy_needed,I=(L.indicators||[])"),
+              ("let P,R=0,Y4;", 'let P,R=0,Y4;const when=s=>Date.parse(s.replace(" UTC","Z").replace(" ","T"));'),
+              ("`${n} of the 17 indicators say Bitcoin is cheap. The plan", "`${v0} of the 17 indicators said Bitcoin is cheap at the last daily close. The plan"),
+              (" const age=Math.floor(", ' if(n!==v0&&(n>=need)!==(v0>=need))note=`<b>Right now ${n} say cheap, not ${v0}.</b> The plan only decides on the daily close, so this can still change.`+(note?`<br>${note}`:"");\n const age=Math.floor('),
+              ("of ${tot} say cheap</text>", 'of ${tot} say cheap${L===k?"":" now"}</text>'),
+              ("function gauges(){const I=(P.compass.indicators||[])", 'const U={"Puell Multiple":"once a day",MVRV:"once a day",NUPL:"once a day",CBBI:"once a day","Fear & Greed":"once a day","US money supply":"once a month","Against the S&P 500":"while US markets are open","US dollar":"while markets are open"};\nfunction gauges(){const L=now(),I=(L.indicators||[])'),
+              ("red on the right is expensive.`", 'red on the right is expensive.${P.live===L?` Readings from ${new Date(when(L.updated)).toLocaleTimeString("en-GB",{hour:"numeric",minute:"2-digit",hour12:true})}.`:""}`'),
+              ("<br>Expensive ${z(q.risky)}</small></div>", '<br>Expensive ${z(q.risky)}<br>Moves ${U[q.name]||"all day"}</small></div>'),
+              ('new Date(P.updated.replace(" UTC","Z").replace(" ","T")).toLocaleString', "new Date(when(P.updated)).toLocaleString"),
+              ("Updates by itself at about 10 am and 10 pm Toronto time.", "The readings update by themselves about every hour. The plan changes once a day at most, after the daily close."),
+              ("setInterval(live,60000);", "setInterval(live,60000);setInterval(()=>boot().then(live),9e5);"))
+          EOF
+      - run: python run.py
+      - run: python live.py .compass
+      - run: python -m unittest discover -s tests
+      - name: Save
+        run: |
+          python3 - <<'EOF'
+          import json, re
+          s = open("index.html", encoding="utf-8").read(); a = s.index('{"plan":'); b = s.index("</script>", a)
+          d = json.dumps(dict(plan=json.load(open("data/plan.json", encoding="utf-8"))), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+          open("index.html", "w", encoding="utf-8").write(s[:a] + d + s[b:])
+          EOF
+          git config user.name "signal-foundry-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.html run.py live.py tests data drafts
+          git commit -m "Hourly readings"
+          git pull --rebase && git push
