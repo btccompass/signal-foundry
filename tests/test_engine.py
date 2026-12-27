@@ -2,7 +2,7 @@ import json, os, shutil, sys, tempfile, unittest
 import numpy as np, pandas as pd
 os.environ.pop("GITHUB_STEP_SUMMARY", None)          # simulated results must never appear in the real run report
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
-from engine import collect, intel, plan, validate
+from engine import brief, collect, intel, plan, validate
 
 class History(unittest.TestCase):
     @classmethod
@@ -96,6 +96,19 @@ class Plan(unittest.TestCase):
         r = dict(mvrv=.950549, nupl=-.052, puell=.5976, mayer=.72, wma200=-28.3, ma2y=.5677, ahr999=.188, rsi_d=47.7, rsi_w=31.4, pi=.4929, dom=54.5, alt=42.5, cbbi=19.24, spx=-37.6, fng=15, m2=5.87, dxy=1.0229)
         v = [x["vote"] for g in plan.indicators(r) for x in g["items"]]; self.assertEqual((v.count("cheap"), v.count("neutral"), v.count("risky")), (12, 5, 0))
 
+class Summary(unittest.TestCase):
+    def test_money_checks_read_the_right_way(self):
+        i = pd.date_range("2025-01-01", "2026-12-26"); up = pd.Series(np.linspace(100, 130, len(i)), i); flat = pd.Series(1.0, i)
+        m = dict(dollar=up, fed_assets=6000 - up, tga=flat, rrp=flat, ecb=flat, boj=flat, eurusd=flat, usdjpy=flat); k = brief.money_checks(m); self.assertFalse(k["dollar"][0].iloc[-1]); self.assertFalse(k["global"][0].iloc[-1])
+        m.update(dollar=-up + 300, fed_assets=6000 + up); k = brief.money_checks(m); self.assertTrue(k["dollar"][0].iloc[-1]); self.assertTrue(k["global"][0].iloc[-1])
+        self.assertAlmostEqual(brief.global_money(dict(fed_assets=flat * 6750, tga=flat * 850, rrp=flat, ecb=flat * 5906, boj=flat * 627463, eurusd=flat * 1.0693, usdjpy=flat * 161.67)).iloc[-1], 6750 - 850 - 1 + 5906 * 1.0693 + 627463 / 161.67, places=6)
+    def test_two_closes_in_a_row_and_the_price_line(self):
+        self.assertEqual([brief.run_of(x) for x in ([1, 0, 1, 1], [1, 0], [])], [2, 0, 0]); self.assertAlmostEqual(brief.model_low("2026-10-30") / 72143, 1, places=3)
+        i = pd.date_range("2026-12-01", "2026-12-26"); self.assertEqual(str(brief.weeks(pd.Series(1.0, i)).index[-1].date()), "2026-12-20")
+    def test_an_old_opinion_is_dropped(self):
+        d = validate.load(); pl = json.load(open(f"{ROOT}/data/plan.json")); c = d.close.loc[:"2026-12-26"]; v = dict(as_of="2026-12-25", points=[], method=[], record="")
+        self.assertIsNotNone(brief.build(c, {}, pl, pd.Timestamp("2026-12-27"), None, v)["cowen"]); self.assertIsNone(brief.build(c, {}, pl, pd.Timestamp("2027-02-20"), None, v)["cowen"])
+
 class Macro(unittest.TestCase):
     def test_three_months_means_three_months(self):
         """A weekly or daily series must be compared by date, not by number of rows."""
@@ -108,15 +121,15 @@ class Pipeline(unittest.TestCase):
     """The whole live path against simulated source replies, in a temporary copy of the project."""
     def setUp(self):
         self.t = tempfile.mkdtemp(); self.r = f"{self.t}/r"; shutil.copytree(ROOT, self.r, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-        for f in ("data/latest.json", "data/observations.csv", "data/alerts.json", "data/plan.json", "data/plan_log.csv"):
+        for f in ("data/latest.json", "data/observations.csv", "data/alerts.json", "data/plan.json", "data/plan_log.csv", "data/brief.json"):
             if os.path.exists(f"{self.r}/{f}"): os.remove(f"{self.r}/{f}")
         import run; self.run_mod = run; self.keep = (run.R, collect.ROOT, validate.ROOT, collect.get, collect.time.sleep); self.pk = (plan.ROOT, plan.get)
-        run.R = collect.ROOT = validate.ROOT = plan.ROOT = self.r; collect.time.sleep = lambda s: None
+        run.R = collect.ROOT = validate.ROOT = plan.ROOT = brief.ROOT = self.r; collect.time.sleep = lambda s: None
         h = f"{self.r}/data/history/btc_daily.csv"; d = pd.read_csv(h, dtype={"date": str}); d = d[d.date <= "2026-12-24"]; d.to_csv(h, index=False)
         q = f"{self.r}/data/history/compass.csv"; k = pd.read_csv(q, dtype={"date": str}); k[k.date <= "2026-12-24"].to_csv(q, index=False)
         d = d.reset_index(drop=True); self.last = pd.Timestamp(d.date.iloc[-1]); self.px = float(d.close.iloc[-1]); self.mv = d
     def tearDown(self):
-        r = self.run_mod; r.R, collect.ROOT, validate.ROOT, collect.get, collect.time.sleep = self.keep; plan.ROOT, plan.get = self.pk; shutil.rmtree(self.t)
+        r = self.run_mod; r.R, collect.ROOT, validate.ROOT, collect.get, collect.time.sleep = self.keep; plan.ROOT, plan.get = self.pk; brief.ROOT = self.pk[0]; shutil.rmtree(self.t)
     votes = (12, 0)
     def fake(self, now, price, mvrv, down=()):
         days = pd.date_range(end=now.normalize() - pd.Timedelta(days=1), periods=900); ms = lambda t: int(t.timestamp() * 1000)
@@ -125,7 +138,7 @@ class Pipeline(unittest.TestCase):
             def json(s): return s._j
         def get(url, tries=3):
             if any(x in url for x in down): raise RuntimeError("HTTP 451")
-            if "binance.vision" in url: return Rp(j=[[ms(t), "0", "0", "0", str(price)] for t in pd.date_range(self.last + pd.Timedelta(days=1), now.normalize())])
+            if "binance.vision" in url: return Rp(j=[[ms(t), "0", "0", "0", str(price), "0", ms(t) + 6 * 86400000, "9e9"] for t in (days[-560::7] if "interval=1w" in url else pd.date_range(self.last + pd.Timedelta(days=1), now.normalize()))])
             if "btccompass" in url: return Rp("date_utc,btc_price,signal,value,neutral,risk\n" + "\n".join(f"{t.date()},1,x,{self.votes[0]},0,{self.votes[1]}" for t in pd.date_range("2026-12-26", now.normalize())))
             if "coinbase" in url: return Rp(j=[[int(t.timestamp()), 0, 0, 0, price] for t in days[-5:]])
             if "fredgraph" in url:
@@ -144,13 +157,15 @@ class Pipeline(unittest.TestCase):
         t = self.last + pd.Timedelta(days=2, minutes=23); self.fake(t, self.px, .99); a = self.run_mod.main(now=t)
         self.assertTrue(all(v.startswith("ok") for v in a["sources"].values()), a["sources"]); self.assertEqual(a["changes"], []); self.assertEqual(a["thesis"]["missing"], [])
         self.assertEqual(a["observations"]["btc"]["as_of"], str((t.normalize() - pd.Timedelta(days=1)).date()))
-        self.assertEqual(json.load(open(f"{self.r}/data/plan.json"))["stage"], "buy_zone")
+        self.assertEqual(json.load(open(f"{self.r}/data/plan.json"))["stage"], "buy_zone"); b = json.load(open(f"{self.r}/data/brief.json")); self.assertEqual((b["phase"], b["missing"], b["changed"]), ("bottom", [], [])); self.assertIn(b["money"], (0, 1, 2)); self.assertIn("The plan says: Buy.", b["where"][2])
         self.votes = (3, 0); t2 = t + pd.Timedelta(days=1); self.fake(t2, self.px * 1.6, 1.5); h = self.run_mod.pd; b = self.run_mod.main(now=t2)
         text = " ".join(c["text"] for c in b["changes"]); self.assertIn("MVRV crossed above 1", text); self.assertIn("closed above its 200-day", text); self.assertIn("thesis changed", text)
+        b = json.load(open(f"{self.r}/data/brief.json")); self.assertIn("3 indicators say cheap, against 12 the day before.", b["changed"]); again = self.run_mod.main(now=t2 + pd.Timedelta(hours=1)); self.assertIn("3 indicators say cheap, against 12 the day before.", json.load(open(f"{self.r}/data/brief.json"))["changed"]); self.assertNotIn("summary", again["sources"])
         self.assertTrue(any(f.endswith("-change.md") and str(t2.date()) in f for f in os.listdir(f"{self.r}/drafts")))
         self.assertIn("The plan moved to a new stage", text)
         t3 = t2 + pd.Timedelta(days=1); self.fake(t3, self.px * 1.6, 1.5, down=("binance", "fred", "okx", "alternative")); c = self.run_mod.main(now=t3)
         self.assertIn("coinbase", c["sources"]["btc"]); self.assertIn("Macro and liquidity", c["thesis"]["missing"]); self.assertTrue(any(x["level"] == "data" for x in c["changes"]))
+        o = json.load(open(f"{self.r}/data/brief.json")); self.assertIsNone(o["money"]); self.assertIn("the dollar", o["missing"]); self.assertIn("could not be read", o["lead"]); self.assertEqual(o["going"][0]["view"], "No view today")
         n = sum(1 for _ in open(f"{self.r}/data/observations.csv")); self.run_mod.main(now=t3); self.assertEqual(n, sum(1 for _ in open(f"{self.r}/data/observations.csv")))
     def test_no_price_anywhere(self):
         t = self.last + pd.Timedelta(days=6); self.fake(t, self.px, .99, down=("binance", "coinbase", "bitcoin-price"))
