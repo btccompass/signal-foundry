@@ -1,0 +1,126 @@
+{
+ "started": "2026-12-27 18:35 UTC",
+ "start_plan_date": "2026-12-26",
+ "accounts": {
+  "spot": {
+   "cash": 1.4210854715202004e-13,
+   "btc": 0.19797082752566114,
+   "half": false,
+   "loan": null,
+   "short": null,
+   "fees": 79.36507936507937
+  },
+  "plan": {
+   "cash": 1.4210854715202004e-13,
+   "btc": 0.19797082752566114,
+   "half": false,
+   "loan": null,
+   "short": null,
+   "fees": 79.36507936507937
+  },
+  "extra": {
+   "cash": 1.4210854715202004e-13,
+   "btc": 0.19797082752566114,
+   "half": false,
+   "loan": null,
+   "short": null,
+   "fees": 79.36507936507937
+  },
+  "hold": {
+   "cash": 1.4210854715202004e-13,
+   "btc": 0.19797082752566114,
+   "half": false,
+   "loan": null,
+   "short": null,
+   "fees": 79.36507936507937
+  }
+ },
+ "done": "2026-12-26",
+ "runs": 1,
+ "held_back": 0,
+ "days": 1,
+ "missed_days": 0,
+ "streak": 1,
+ "values": {
+  "spot": 9920.63,
+  "plan": 9920.63,
+  "extra": 9920.63,
+  "hold": 9920.63
+ },
+ "price": 50111.55,
+ "priced": "2026-12-27 18:35 UTC",
+ "updated": "2026-12-27 18:35 UTC",
+ "problems": [],
+ "holds": {
+  "own": true,
+  "half": false,
+  "short": false,
+  "extra": false
+ },
+ "next": [],
+ "trades": [
+  {
+   "time": "2026-12-27 18:35 UTC",
+   "account": "spot",
+   "order": "Buy",
+   "btc": 0.19797083,
+   "price": 50111.6,
+   "dollars": 9920.63,
+   "fee": 79.37,
+   "plan_date": "2026-12-26",
+   "plan_price": 49345.75,
+   "source": "Kraken"
+  },
+  {
+   "time": "2026-12-27 18:35 UTC",
+   "account": "plan",
+   "order": "Buy",
+   "btc": 0.19797083,
+   "price": 50111.6,
+   "dollars": 9920.63,
+   "fee": 79.37,
+   "plan_date": "2026-12-26",
+   "plan_price": 49345.75,
+   "source": "Kraken"
+  },
+  {
+   "time": "2026-12-27 18:35 UTC",
+   "account": "extra",
+   "order": "Buy",
+   "btc": 0.19797083,
+   "price": 50111.6,
+   "dollars": 9920.63,
+   "fee": 79.37,
+   "plan_date": "2026-12-26",
+   "plan_price": 49345.75,
+   "source": "Kraken"
+  },
+  {
+   "time": "2026-12-27 18:35 UTC",
+   "account": "hold",
+   "order": "Buy",
+   "btc": 0.19797083,
+   "price": 50111.6,
+   "dollars": 9920.63,
+   "fee": 79.37,
+   "plan_date": "2026-12-26",
+   "plan_price": 49345.75,
+   "source": "Kraken"
+  }
+ ],
+ "log": [
+  {
+   "date": "2026-12-26",
+   "price": 50111.55,
+   "spot": 9920.63,
+   "plan": 9920.63,
+   "extra": 9920.63,
+   "hold": 9920.63,
+   "owns": 1,
+   "half": 0,
+   "short": 0,
+   "extra_on": 0,
+   "written": "2026-12-27 18:35 UTC"
+  }
+ ]
+}

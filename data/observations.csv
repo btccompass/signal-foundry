@@ -152,3 +152,5 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-27 18:07 UTC,2026-12-18,eurusd,1.0693,1.0713,,down,16,ok,FRED,
 2026-12-27 18:07 UTC,2026-12-18,usdjpy,161.67,161.64,,up,98,ok,FRED,
 2026-12-27 18:07 UTC,2026-12-20,volume,8.6381,9.8875,$bn,down,39,ok,Binance,
+2026-12-27 18:35 UTC,2026-12-27,open_interest,35340.9107,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-27 18:35 UTC,2026-12-27,dvol,62.06,61.16,,up,96,ok,Deribit,Price swings that options traders expect.
