@@ -37,24 +37,20 @@
   }
  },
  "done": "2026-12-26",
- "runs": 1,
+ "runs": 2,
  "held_back": 0,
  "days": 1,
  "missed_days": 0,
  "streak": 1,
  "values": {
-  "spot": 9991.64,
-  "plan": 9991.64,
-  "extra": 9991.64,
-  "hold": 9991.64
+  "spot": 9999.25,
+  "plan": 9999.25,
+  "extra": 9999.25,
+  "hold": 9999.25
  },
- "price": 50169.99,
- "priced": "2026-12-27 18:48 UTC",
- "cheapest": {
-  "buy": "Bitget",
-  "sell": "OKX"
- },
- "updated": "2026-12-27 18:48 UTC",
+ "price": 50208.19,
+ "priced": "2026-12-27 19:01 UTC",
+ "updated": "2026-12-27 19:01 UTC",
  "problems": [],
  "holds": {
   "own": true,
