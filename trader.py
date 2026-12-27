@@ -2,8 +2,8 @@
 
 No real money and no exchange account. Each account starts with $10,000 and holds what the plan holds after its latest daily close.
 The plan decides at one close and acts at the next, so an order goes out in the first hourly run after that close.
-Every order goes to whichever big exchange is cheapest at that moment, price and fee together. The short and the half extra
-use Bitcoin perpetual futures, the cheapest way to hold them, and pay or receive the real funding that the market charged.
+Everything is priced on one exchange, OKX, as a real account would be. Binance and Bitget only confirm the price: both were
+hacked in autumn 2026. The short and the half extra use OKX Bitcoin perpetual futures and pay or receive the real funding.
 A run that cannot trust its data places no order and says why. Every order and every day is written once and never changed.
 """
 import csv, json, os
@@ -15,6 +15,7 @@ START, YEAR, VERSION = 10000.0, 365.25, 2
 MIN_ORDER = 10.0                       # dollars; smaller leftovers are ignored
 MAX_GAP = .005                         # a price more than 0.5% from the middle one is thrown out as wrong
 # Highest standard fee for a new account paying for an instant order, checked 27 December 2026. Token discounts are not counted.
+TRADE_ON = "OKX"      # from the second hour of the test; the first buys were on Bitget at the same fee
 SPOT = dict(Binance=.0010, OKX=.0010, Bitget=.0010); FUTURES = ("OKX futures", .0005)
 NAMES = dict(spot="Buys and sells only", plan="The full plan", extra="The plan with the half extra", hold="Just holding")
 TRADES = ["time", "account", "order", "btc", "price", "dollars", "fee", "plan_date", "plan_price", "source"]
@@ -37,12 +38,12 @@ def quotes():
     return out
 
 def market(q):
-    """Picks where to buy and where to sell. None unless two exchanges agree."""
+    """The price to trade at. None unless two exchanges agree and the one we trade on is one of them."""
     spot = {n: v for n, v in q.items() if n in SPOT}
     if len(spot) < 2: return None
     mid = float(pd.Series([sum(v) / 2 for v in spot.values()]).median()); near = lambda v: abs(sum(v) / 2 / mid - 1) <= MAX_GAP; good = {n: v for n, v in spot.items() if near(v)}
-    if len(good) < 2: return None
-    buy = min(good, key=lambda n: good[n][1] * (1 + SPOT[n])); sell = max(good, key=lambda n: good[n][0] * (1 - SPOT[n])); f = q.get(FUTURES[0]); f = f if f and abs(sum(f) / 2 / mid - 1) <= .02 else None
+    if len(good) < 2 or TRADE_ON not in good: return None
+    buy = sell = TRADE_ON; f = q.get(FUTURES[0]); f = f if f and abs(sum(f) / 2 / mid - 1) <= .02 else None
     return dict(ask=good[buy][1], buy_fee=SPOT[buy], buy_on=buy, bid=good[sell][0], sell_fee=SPOT[sell], sell_on=sell, mid=mid, futures=dict(bid=f[0], ask=f[1], fee=FUTURES[1], on=FUTURES[0]) if f else None)
 
 def funding(after, now):
@@ -122,7 +123,7 @@ def problems(pl, q, now):
     if late > 1: out.append(f"the last daily close is {late} days old")
     if late < 1: out.append("the daily close is dated in the future")
     if (as_of - pd.Timestamp(pl["compass"]["as_of"])).days > 1: out.append("the indicators are more than a day behind the price")
-    if not q: out.append("fewer than two exchanges agree on the price")
+    if not q: out.append(f"the {TRADE_ON} price could not be confirmed by a second exchange")
     elif abs(q["mid"] / pl["price"] - 1) > .35: out.append("the price is over 35% away from the last close")
     return out
 
@@ -145,7 +146,7 @@ def step(st, pl, raw, now, rates=funding):
         gap = (pd.Timestamp(pl["as_of"]) - pd.Timestamp(st["done"])).days - 1 if st["done"] else 0
         st["missed_days"] += gap; st["streak"] = 1 if gap else st["streak"] + 1; st["done"] = pl["as_of"]; st["days"] += 1; row = True
     elif bad: st["held_back"] += 1
-    if q: st["values"] = {k: round(value(a, q, now), 2) for k, a in A.items()}; st["price"] = round(q["mid"], 2); st["priced"] = now.strftime("%Y-%m-%d %H:%M UTC"); st["cheapest"] = dict(buy=q["buy_on"], sell=q["sell_on"])
+    if q: st["values"] = {k: round(value(a, q, now), 2) for k, a in A.items()}; st["price"] = round(q["mid"], 2); st["priced"] = now.strftime("%Y-%m-%d %H:%M UTC"); st.pop("cheapest", None)
     if row: row = dict(date=pl["as_of"], price=st["price"], **st["values"], owns=int(w["own"]), half=int(w["half"]), short=int(w["short"]), extra_on=int(w["extra"]), written=now.strftime("%Y-%m-%d %H:%M UTC"))
     st.update(updated=now.strftime("%Y-%m-%d %H:%M UTC"), problems=bad, holds=w, next=waiting(pl))
     return st, orders, row
