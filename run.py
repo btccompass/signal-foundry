@@ -1,7 +1,7 @@
 """Daily run: collect, detect changes, update thesis, score forecasts, write everything to files.  python run.py [--offline]"""
 import csv, json, os, sys
 import pandas as pd
-from engine import collect, intel, plan, validate
+from engine import brief, collect, intel, plan, validate
 
 R = collect.ROOT
 def J(p, default=None):
@@ -45,6 +45,9 @@ def main(offline=False, now=None):
     pl = plan.build(now); before = J("data/plan.json") or {}
     if before.get("live"): pl["live"] = before["live"]     # live.py refreshes this next
     W("data/plan.json", pl)
+    if not offline:                                        # the daily summary informs only, so a fault in it must not stop the plan
+        try: brief.write(price, metrics, pl, now)
+        except Exception as e: status["summary"] = f"failed: {type(e).__name__} {str(e)[:80]}"
     fresh = pl["compass"]["as_of"] == pl["as_of"] or now.hour >= 12      # the tracker writes about an hour after the close; the log waits for it
     if not offline and fresh and str(status.get("btc", "")).startswith("ok"): plan.log(pl); plan.log_extra(pl)
     ch = intel.changes(obs, series, old.get("observations"), th["stance"], old.get("thesis", {}).get("stance"))
