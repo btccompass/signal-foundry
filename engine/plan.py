@@ -10,6 +10,8 @@ Rules, decided at each daily close and carried out at the next close:
   TRIM  while holding: after the market runs very hot, a close under the 50-day average sells half. It is bought
         back when daily RSI is under 35 with price 10% lower, on a new high, or after 240 days.
         Its record is mixed (5 of 7), so its trades are listed on the page.
+  EXTRA a test on paper, not part of the plan: half as much Bitcoin again, with borrowed money, while the plan holds
+        everything and the daily close is above its 50-day average.
 
 Two earlier versions are still simulated and logged so the live record can show which held up.
 """
@@ -23,6 +25,7 @@ BUY_VOTES, SELL_VOTES = 10, 5
 RECORD_START = "2026-12-24"
 SHORT_AVERAGE, SHORT_SHARE, SHORT_STOP, SHORT_YEARLY_COST = 100, .25, .20, .05
 HOT = dict(over_200d=1.8, weekly_rsi=75, rise_90d_pct=50); HOT_DAYS = 45
+EXTRA_SHARE, EXTRA_AVERAGE, EXTRA_YEARLY_COST, EXTRA_START = .5, 50, .12, "2026-12-26"
 TRIM_SHARE, TRIM_AVERAGE, TRIM_RSI, TRIM_DROP, TRIM_MAX_DAYS = .5, 50, 35, .10, 240
 
 def update_compass():
@@ -140,6 +143,26 @@ def trim_factor(c, trims):
         if "end" in q and q["why"] != "plan sold": e[-1] -= TRIM_SHARE * V.COST * q["price"] / P[b]
         f[a] *= e[0]; f[a + 1:b + 1] *= e[1:] / e[:-1]
     return pd.Series(f, c.index)
+
+def simulate_extra(c, own, off, avg):
+    """The test: decided at a daily close, carried out at the next one, and gone the moment the plan sells or half sells."""
+    free = (own.values > 0) & ~np.asarray(off, bool); want = (c > avg.reindex(c.index)).values & free
+    held = np.zeros(len(c), bool); held[1:] = want[:-1] & free[1:]
+    return held, bool(want[-1])
+
+def extra_growth(c, base, held):
+    """The plan's own curve plus the extra: borrowed money costs a yearly rate, and each change costs a fee."""
+    x = pd.Series(held.astype(float), c.index) * EXTRA_SHARE; r = c.pct_change().fillna(0); b = base.pct_change().fillna(0)
+    return (1 + b + x.shift(1).fillna(0) * (r - EXTRA_YEARLY_COST / 365.25) - x.diff().abs().fillna(x.iloc[0]) * V.COST).cumprod()
+
+def extra_block(c, base, held, want, avg, holding, half, first):
+    dt = lambda i: str(c.index[i].date()); e = extra_growth(c, base, held); d = np.diff(np.r_[0, held.astype(int), 0]); a, z = np.where(d == 1)[0], np.where(d == -1)[0]
+    s = pd.Timestamp(EXTRA_START); g = lambda q: float(q.iloc[-1] / q.loc[s]) if s in q.index else 1.0; t = e.index[-1]; on = bool(held[-1])
+    money = lambda q: round(float(q.iloc[-1] / q.loc[first] * 10000))
+    return dict(on=on, next="on" if want and not on else "off" if on and not want else None, average=round(float(avg.iloc[-1]), 2), average_days=EXTRA_AVERAGE, share_pct=round(EXTRA_SHARE * 100), yearly_cost_pct=round(EXTRA_YEARLY_COST * 100),
+        blocked=None if holding and not half else "sold" if not holding else "half", since=dt(a[-1]) if on else None, start=EXTRA_START, days=max(0, int((t - s).days)),
+        switched_on=int(sum(i > c.index.searchsorted(s) for i in a)), score=dict(extra=round((g(e) - 1) * 100, 2), plan=round((g(base) - 1) * 100, 2)),
+        spells=[[dt(i), dt(min(j, len(c) - 1))] for i, j in zip(a, z)], past=dict(since_2015=stats(e, "2015-01-01"), today=money(e)))
 
 def simulate_compass(c, votes):
     """BTC Compass's own strategy: buy at 10+ buy votes, keep until 5+ sell votes, then stay out until the next buy."""
@@ -302,6 +325,9 @@ def build(now):
     for q in halves: off[q["i"]:q.get("end", len(c) - 1) + 1] = True
     E = dict(plan=core * short_factor(c, every).cumprod() * trim_factor(c, halves).cumprod(), core=core, compass=curve(c, oc), trend_plan=curve(c, ot), trend_plan_time=curve(c, alt), hold=curve(c, own * 0 + 1)); first = c.index[trades[0]["i"]]; since = pd.Timestamp(RECORD_START)
     k = lambda q: round(float(q.iloc[-1] / q.loc[since] * 100), 2) if since in q.index else None
+    avg50 = full.rolling(EXTRA_AVERAGE).mean().reindex(c.index); now_off = off.copy()
+    for q in trims: now_off[q["end"]] = False                  # the day the half is bought back, the plan holds everything again
+    held, want = simulate_extra(c, own, now_off, avg50); gr = growth(E, T)
     sp, sc = daily_colours(c, votes, own, oc, on, off)
     try:
         live = pd.read_csv(io.StringIO(get(COMPASS).text)).iloc[-1]; ind = indicators(live); ind_date = str(live["date_utc"])
@@ -315,9 +341,21 @@ def build(now):
         trim=dict(share_pct=round(TRIM_SHARE * 100), rsi=TRIM_RSI, drop_pct=round(TRIM_DROP * 100), average_days=TRIM_AVERAGE, now=trim_row(half) if half else None, signal=tpend, trades=[trim_row(q) for q in trims]),
         heat=dict(now=bool(stretch.hot), days_ago=hot_ago, over_200d=round(float(stretch.over_200d), 2), weekly_rsi=round(float(stretch.weekly_rsi)), rise_90d_pct=round(float(stretch.rise_90d_pct))), compass_plan=dict(says=cnow, owns=bool(oc.iloc[-1]), since=TC[-1]["date"], price=TC[-1]["price"], trades=TC), weak_patches=W, weak_patch_now=now_patch,
         tested=[dict(id=n, name=names[n], full=stats(q, first), since_2015=stats(q, "2015-01-01")) for n, q in E.items()],
-        growth=growth(E, T), cycles=cycles(E["plan"], T, [short_row(q) for q in every]),
+        extra=extra_block(c, E["plan"], held, want, avg50, holding, bool(half), gr["since"]), growth=gr, cycles=cycles(E["plan"], T, [short_row(q) for q in every]),
         record=dict(start=RECORD_START, days=int((t - since).days), **{n: k(q) for n, q in E.items()}),
         chart=dict(start=str(c.index[0].date()), close=[float(f"{x:.5g}") for x in c.values], plan=sp, compass=sc))
+
+def log_extra(o):
+    """One line a day for the test, never rewritten."""
+    p = f"{ROOT}/data/extra_log.csv"; new = not os.path.exists(p); q = o["extra"]
+    if not new:
+        with open(p, encoding="utf-8") as f:
+            if o["as_of"] in {r["date"] for r in csv.DictReader(f)}: return False
+    with open(p, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new: w.writerow(["date", "price", "average_50d", "extra_on", "next", "plan_pct", "plan_with_extra_pct", "written"])
+        w.writerow([o["as_of"], o["price"], q["average"], int(q["on"]), q["next"] or "", q["score"]["plan"], q["score"]["extra"], o["updated"]])
+    return True
 
 def log(o):
     """One line a day, never rewritten. This is the live record."""

@@ -70,6 +70,11 @@ class Plan(unittest.TestCase):
         import live
         b = live.block(dict(mvrv=1.2, dom=60.0), dict(mvrv="0.95", fng="80", dom="55", m2="6"), pd.Timestamp("2030-01-01 05:00"))
         self.assertEqual((b["buy_votes"], b["sell_votes"], b["kept"]), (2, 1, ["fng", "m2"]))
+    def test_extra_waits_a_day_and_leaves_with_the_plan(self):
+        ix = pd.date_range('2024-01-01', periods=8); c = pd.Series([10, 12, 12, 9, 12, 12, 12, 12.], ix); own = pd.Series([1, 1, 1, 1, 1, 1, 0, 0.], ix); avg = pd.Series(10.5, ix)
+        held, want = plan.simulate_extra(c, own, np.zeros(8, bool), avg); self.assertEqual(held.astype(int).tolist(), [0, 0, 1, 1, 0, 1, 0, 0]); self.assertFalse(want)
+        held, _ = plan.simulate_extra(c, own, np.array([0, 0, 1, 1, 0, 0, 0, 0]), avg); self.assertEqual(held.astype(int).tolist(), [0, 0, 0, 0, 0, 1, 0, 0])
+        flat = pd.Series(1.0, ix); g = plan.extra_growth(pd.Series([10, 10, 11, 11.], ix[:4]), flat[:4], np.array([0, 1, 0, 0], bool)); self.assertAlmostEqual(g.iloc[-1], (1 - .5 * .0015) * (1 + .5 * (.1 - .12 / 365.25) - .5 * .0015))
     def test_half_sell_money(self):
         i = pd.date_range("2030-01-01", periods=2); c = pd.Series([100., 80.], i); g = plan.trim_factor(c, [dict(i=0, price=100., end=1, why="oversold")]).prod(); self.assertAlmostEqual(g, .5 + .5 * (1 - 2 * validate.COST) * 100 / 80, places=9)
     def test_compass_strategy(self):
