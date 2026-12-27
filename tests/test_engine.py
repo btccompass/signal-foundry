@@ -74,7 +74,12 @@ class Plan(unittest.TestCase):
         ix = pd.date_range('2024-01-01', periods=8); c = pd.Series([10, 12, 12, 9, 12, 12, 12, 12.], ix); own = pd.Series([1, 1, 1, 1, 1, 1, 0, 0.], ix); avg = pd.Series(10.5, ix)
         held, want = plan.simulate_extra(c, own, np.zeros(8, bool), avg); self.assertEqual(held.astype(int).tolist(), [0, 0, 1, 1, 0, 1, 0, 0]); self.assertFalse(want)
         held, _ = plan.simulate_extra(c, own, np.array([0, 0, 1, 1, 0, 0, 0, 0]), avg); self.assertEqual(held.astype(int).tolist(), [0, 0, 0, 0, 0, 1, 0, 0])
-        flat = pd.Series(1.0, ix); g = plan.extra_growth(pd.Series([10, 10, 11, 11.], ix[:4]), flat[:4], np.array([0, 1, 0, 0], bool)); self.assertAlmostEqual(g.iloc[-1], (1 - .5 * .0015) * (1 + .5 * (.1 - .12 / 365.25) - .5 * .0015))
+        flat = pd.Series(1.0, ix); g = plan.extra_growth(pd.Series([10, 10, 11, 11.], ix[:4]), flat[:4], np.array([0, 1, 0, 0], bool)); self.assertAlmostEqual(g.iloc[-1], 1 + .5 * (.1 - .12 / 365.25 - .0015 - .0015 * 1.1))
+    def test_extra_is_borrowed_once_and_not_topped_up(self):
+        ix = pd.date_range('2024-01-01', periods=5); c = pd.Series([10, 10, 20, 40, 40.], ix); g = plan.extra_growth(c, c / 10, np.array([0, 1, 1, 0, 0], bool))
+        self.assertAlmostEqual(g.iloc[-1], 4 + .5 * (3 - .12 * 2 / 365.25 - .0015 * 5)); self.assertAlmostEqual(g.iloc[2], 2 + .5 * (1 - .12 / 365.25 - .0015))
+    def test_a_reading_never_rounds_onto_its_limit(self):
+        self.assertEqual([plan.shown('{:.2f}', x, (1, 2.5)) for x in (.99757, 1.0, .61)], ['0.998', '1.00', '0.61']); self.assertEqual(plan.shown('{:.2f}', -.0024, (0, .7)), '-0.002'); self.assertEqual(plan.shown('{:.0f}%', 57.6, (-58, -42)), '57.6%')
     def test_extra_comparison_matches_its_parts(self):
         ix = pd.date_range('2014-12-31', '2024-01-10'); c = pd.Series(np.linspace(100, 300, len(ix)), ix); e = c / c.iloc[0]; q = plan.extra_compare(c, dict(extra=e ** 2, plan=e, hold=c))
         self.assertEqual([r['year'] for r in q], [2018, 2023]); g = c.iloc[-1] / c['2017-12-31']; self.assertEqual(q[0]['plan']['today'], round(1e4 * g)); self.assertEqual(q[0]['extra']['today'], round(1e4 * g * g)); self.assertEqual(q[0]['lines']['plan'][-1], q[0]['plan']['today']); self.assertEqual(len(q[0]['dates']), len(q[0]['lines']['hold']))
