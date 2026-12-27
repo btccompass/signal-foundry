@@ -54,6 +54,11 @@ def stablecoins():
     j = get("https://stablecoins.llama.fi/stablecoincharts/all").json()
     return _series((pd.Timestamp(int(x["date"]), unit="s"), x["totalCirculatingUSD"]["peggedUSD"] / 1e9) for x in j)
 
+def btc_volume():
+    """Dollar volume on Binance, finished weeks only, in $bn."""
+    j = get("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1w&limit=80").json()
+    return _series((pd.Timestamp(k[0], unit="ms") + pd.Timedelta(days=6), float(k[7]) / 1e9) for k in j if k[6] < time.time() * 1000)
+
 def btc_price(since, now):
     """Completed UTC days only. Three independent sources, in order."""
     start = pd.Timestamp(since); today = now.normalize()
@@ -94,6 +99,15 @@ METRICS = {
  "rrp": ("Fed reverse repo", "$bn", "FRED", F + "RRPONTSYD", 7, lambda: fred("RRPONTSYD")),
  "m2": ("US M2 money supply", "$bn", "FRED", F + "WM2NS", 45, lambda: fred("WM2NS")),
  "cpi": ("US CPI index", "", "FRED", F + "CPIAUCSL", 75, lambda: fred("CPIAUCSL")),
+ "us2y": ("2-year Treasury yield", "%", "FRED", F + "DGS2", 7, lambda: fred("DGS2")),
+ "conditions": ("Financial conditions index", "", "FRED", F + "NFCI", 14, lambda: fred("NFCI")),
+ "claims": ("New jobless claims", "", "FRED", F + "ICSA", 14, lambda: fred("ICSA")),
+ "unemployment": ("Unemployment rate", "%", "FRED", F + "UNRATE", 75, lambda: fred("UNRATE")),
+ "ecb": ("European Central Bank balance sheet", "€bn", "FRED", F + "ECBASSETSW", 21, lambda: fred("ECBASSETSW") / 1000),
+ "boj": ("Bank of Japan balance sheet", "¥bn", "FRED", F + "JPNASSETS", 75, lambda: fred("JPNASSETS") / 10),
+ "eurusd": ("Dollars per euro", "", "FRED", F + "DEXUSEU", 14, lambda: fred("DEXUSEU")),
+ "usdjpy": ("Yen per dollar", "", "FRED", F + "DEXJPUS", 14, lambda: fred("DEXJPUS")),
+ "volume": ("Weekly trading volume on Binance", "$bn", "Binance", "https://www.binance.com/en/trade/BTC_USDT", 9, btc_volume),
  "sp500": ("S&P 500", "", "FRED", F + "SP500", 7, lambda: fred("SP500")),
 }
 FEEDS = {"Federal Reserve": "https://www.federalreserve.gov/feeds/press_monetary.xml",
