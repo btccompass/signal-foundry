@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-28 18:21 UTC",
+ "updated": "2026-12-28 18:33 UTC",
  "started": "2026-12-28 09:16 UTC",
  "source": "MEXC",
- "runs": 14,
+ "runs": 15,
  "okx_runs": 0,
  "accounts": {
   "1000": {
@@ -53,5 +53,11 @@
   "source": "MEXC"
  },
  "drills": 1,
- "failed_drills": 0
+ "failed_drills": 0,
+ "average": {
+  "day": "2026-12-28",
+  "source": "MEXC",
+  "average_gap": -0.049,
+  "average_ok": true
+ }
 }
