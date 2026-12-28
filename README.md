@@ -1,13 +1,23 @@
 # Signal Foundry
 
-A daily macro view of Bitcoin: where it is in the four-year cycle, and what the plan does.
+A daily answer for Bitcoin: long, short or in cash.
 
-**The plan:** buy when BTC Compass has 10 or more buy votes, hold or keep buying monthly through weak patches, sell half when the market runs very hot and then breaks its 50-day average (bought back when daily RSI is oversold), sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029). After the sell, once a cycle, it shorts with a quarter of the cash when price closes below its 100-day average, and closes the short when it buys again.
+**The main plan** (since 28 December 2026): long when the daily close is above its 50-day average and at least one of four money checks helps; short when it is below and none helps; otherwise cash. No short while 10 or more of the 17 indicators say cheap, and no long once the cycle plan has sold half or is short. Size is 40% divided by the 30-day yearly volatility, between 25% and 200%.
+The money checks (broad dollar, central bank money, financial conditions, 2-year yield) are decided once a week at the Sunday close, from figures already published.
+
+**On test beside it:** the same plan never above 100% of the money, and the bounce buy. The bounce buy is for the climb after a deep short: when a short ends more than 15% under the 50-day average, buy once a day closes above the 10-day average, up to 100%. Sell at the 50-day average, 10% under the entry, after 90 days, or when the main plan trades.
+
+**When it acts:** the day closes at midnight UTC. A scheduled run that starts from 23:15 UTC waits for the close, so cash answers are final minutes later. A long or short also needs the day's 17 indicators, which arrive about an hour after the close. If they do not come, it goes on without them from 12:00 UTC. GitHub starts scheduled runs late, so two are asked for every hour.
+
+**The cycle plan** (the main plan until 28 December 2026): buy when 10 or more indicators say cheap, hold or keep buying monthly through weak patches, sell half when the market runs very hot and then breaks its 50-day average (bought back when daily RSI is oversold), sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029). After the sell, once a cycle, it shorts with a quarter of the cash when price closes below its 100-day average, and closes the short when it buys again.
 
 - `index.html`: the page
-- `run.py`, `engine/`: the daily job. `engine/plan.py` holds the plan's rules
-- `data/plan.json`: today's plan. `data/plan_log.csv`: the live record, one line a day, never rewritten
-- `trader.py`: the live test. Paper accounts that follow the plan by themselves at real prices. `data/paper.json` is the record; `data/paper_trades.csv` and `data/paper_log.csv` are copies of it. No real money
+- `run.py`, `engine/`: the hourly job. `engine/swing.py` holds the main plan, `engine/plan.py` the cycle plan, `engine/safety.py` the early exit that is on test
+- `data/main.json`: the main plan today. `data/main_log.csv`: its live record, one line a day, never rewritten
+- `data/history/money_weeks.csv`: each week's money checks, written once. Rows marked `rebuilt` come from past data, rows marked `live` were written at the time
+- `data/money_inputs.json`: the last year of every money figure, kept in case a source is down
+- `data/plan.json`: the cycle plan today. `data/plan_log.csv`: the live record, one line a day, never rewritten
+- `trader.py`: the live test. Paper accounts that follow the plans by themselves at real prices. `data/paper.json` is the record; `data/paper_trades.csv` and `data/paper_log.csv` are copies of it. No real money
 - `engine/brief.py`: the daily summary. `data/brief.json` is its output
 - `data/latest.json`: market readings. `data/snapshots/`: every past day, kept as it was
 - `data/forecasts.json`: the forecast scoreboard. Add forecasts here; do not edit old ones
@@ -15,6 +25,6 @@ A daily macro view of Bitcoin: where it is in the four-year cycle, and what the 
 - `drafts/`: posts for review. Nothing is posted automatically
 
 Compass votes come from the BTC Compass repository. If it stops, this page says so.
-The page shows only the plan, the chart, the short, the worst drops and the indicators. Forecasts and research are still collected here but are not shown.
+Forecasts and research are still collected here but are not shown.
 
 Research, not financial advice. Price and on-chain history to 23 May 2026 comes from Coin Metrics community data. Check its licence before any commercial use.

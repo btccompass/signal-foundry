@@ -1,7 +1,8 @@
 name: Update the site
 on:
   schedule:
-    - cron: "23 * * * *"
+    # GitHub starts these 25 to 100 minutes late, so there are two an hour, away from the busy minutes
+    - cron: "11,41 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,9 +12,17 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 70
     steps:
+      - name: Wait for the daily close if it is near
+        if: github.event_name == 'schedule'
+        run: |
+          # A run that starts between 23:15 and midnight UTC waits, so the day's decision is made minutes after the close
+          h=$(date -u +%H); m=$(date -u +%M)
+          if [ "$h" = "23" ] && [ "$m" -ge 15 ]; then s=$(( $(date -u -d "tomorrow 00:03" +%s) - $(date -u +%s) )); echo "Waiting $s seconds"; sleep "$s"; fi
       - uses: actions/checkout@v4
+        with:
+          ref: main          # the newest files, not those from when this run was queued, so an order can never be placed twice
       - uses: actions/checkout@v4
         with:
           repository: btccompass/btccompass.github.io
@@ -35,7 +44,7 @@ jobs:
           git add data drafts
           git diff --cached --quiet && exit 0
           git commit -m "Hourly update"
-          git pull --rebase
-          git push
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; git rebase --abort 2>/dev/null || true; sleep 5; done
+          exit 1
       - name: Self-check
         run: python -m unittest discover -s tests

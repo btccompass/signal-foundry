@@ -371,7 +371,7 @@ def build(now):
         live = pd.read_csv(io.StringIO(get(COMPASS).text)).iloc[-1]; ind = indicators(live); ind_date = str(live["date_utc"])
     except Exception: ind, ind_date = None, None
     names = dict(plan="Our macro plan", core="Our plan without the half sells and the short", compass="Compass on its own", hold="Buying once and holding", trend_plan="Earlier version: sell on trend breaks, rebuy on new highs", trend_plan_time="Earlier version plus calendar exit")
-    return dict(updated=now.strftime("%Y-%m-%d %H:%M UTC"), as_of=str(t.date()), price=p, stage=stage, headline=head, detail=sub, warning=warn, next=nxt,
+    return dict(_curve=E["plan"], updated=now.strftime("%Y-%m-%d %H:%M UTC"), as_of=str(t.date()), price=p, stage=stage, headline=head, detail=sub, warning=warn, next=nxt,
         compass=dict(buy_votes=val, sell_votes=risk, as_of=str(seen.date()), buy_needed=BUY_VOTES, sell_needed=SELL_VOTES, indicators=ind, indicators_date=ind_date),
         position=dict(owns=holding, since=T[-1]["date"], price=T[-1]["price"], change_pct=round((p / T[-1]["price"] - 1) * 100, 1)),
         trend=dict(up=trend, turns_up_above=round(float(hi.iloc[-1])), breaks_below=round(float(lo.iloc[-1]))),

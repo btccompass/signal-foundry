@@ -2,14 +2,14 @@
 import csv, json, os, sys
 import pandas as pd
 import trader
-from engine import brief, collect, intel, plan, validate
+from engine import brief, collect, intel, plan, safety, swing, validate
 
 R = collect.ROOT
 def J(p, default=None):
     if not os.path.exists(f"{R}/{p}"): return default
     with open(f"{R}/{p}", encoding="utf-8") as f: return json.load(f)
 def W(p, o):
-    with open(f"{R}/{p}", "w", encoding="utf-8") as f: json.dump(o, f, indent=1, ensure_ascii=False, default=lambda x: x.item())
+    with open(f"{R}/{p}", "w", encoding="utf-8") as f: f.write(json.dumps(o, indent=1, ensure_ascii=False, allow_nan=False, default=lambda x: x.item()))
 FIELDS = ["collected", "as_of", "metric", "value", "previous", "unit", "direction", "percentile_4y", "quality", "source", "significance"]
 
 def main(offline=False, now=None):
@@ -43,19 +43,26 @@ def main(offline=False, now=None):
     if not offline:
         try: status["compass"] = plan.update_compass()
         except Exception as e: status["compass"] = f"failed: {str(e)[:80]}"
-    pl = plan.build(now); before = J("data/plan.json") or {}
+    pl = plan.build(now); curve = pl.pop("_curve"); before = J("data/plan.json") or {}; was = J("data/main.json") or {}; main_plan = was
     if before.get("live"): pl["live"] = before["live"]     # live.py refreshes this next
     W("data/plan.json", pl)
+    fresh = pl["compass"]["as_of"] == pl["as_of"] or now.hour >= 12      # the tracker writes about an hour after the close; the logs wait for it
+    try: main_plan = swing.build(metrics, pl, now, curve); W("data/main.json", main_plan); status["main_plan"] = "ok" + (f" ({main_plan['note']})" if main_plan["note"] else "")
+    except Exception as e: status["main_plan"] = f"failed: {type(e).__name__} {str(e)[:80]}"; main_plan = None
+    if not offline and main_plan and main_plan["ready"] and str(status.get("btc", "")).startswith("ok"): swing.log(main_plan)
     if not offline:                                        # the daily summary informs only, so a fault in it must not stop the plan
-        try: brief.write(price, metrics, pl, now)
+        try: brief.write(price, metrics, pl, now, main_plan)
         except Exception as e: status["summary"] = f"failed: {type(e).__name__} {str(e)[:80]}"
-    fresh = pl["compass"]["as_of"] == pl["as_of"] or now.hour >= 12      # the tracker writes about an hour after the close; the log waits for it
     if not offline and fresh and str(status.get("btc", "")).startswith("ok"): plan.log(pl); plan.log_extra(pl)
     if not offline:                                        # the paper accounts follow the plan; a fault is reported by the run failing, after everything is saved
+        pl["main"] = main_plan
+        try: pl["safety"] = safety.build(price, metrics, now, fresh); status["early_exit"] = "ok"
+        except Exception as e: status["early_exit"] = f"failed: {type(e).__name__} {str(e)[:80]}"
         try: trader.run(pl, now); status["live_test"] = "ok"
         except Exception as e: status["live_test"] = f"failed: {type(e).__name__} {str(e)[:80]}"
     ch = intel.changes(obs, series, old.get("observations"), th["stance"], old.get("thesis", {}).get("stance"))
-    if before.get("stage") and before["stage"] != pl["stage"]: ch.insert(0, dict(level="high", metric="plan", text=f"The plan moved to a new stage: {pl['headline']}"))
+    if before.get("stage") and before["stage"] != pl["stage"]: ch.insert(0, dict(level="high", metric="plan", text=f"The cycle plan moved to a new stage: {pl['headline']}"))
+    if main_plan and was and was.get("side") != main_plan["side"]: ch.insert(0, dict(level="high", metric="main_plan", text=f"The main plan changed to {swing.NAME[main_plan['side']]}"))
     ledger = intel.score(J("data/forecasts.json", []), price); W("data/forecasts.json", ledger)
     out = dict(updated=now.strftime("%Y-%m-%d %H:%M UTC"), mode="recorded" if offline else "live", thesis=th, changes=ch, observations=obs, sources=status, headlines=news,
         ledger_summary={w: {s: sum(f["who_type"] == w and f["status"] == s for f in ledger) for s in ("open", "correct", "wrong")} for w in ("us", "analyst")})
@@ -78,6 +85,7 @@ def main(offline=False, now=None):
     s = os.environ.get("GITHUB_STEP_SUMMARY")
     if s: open(s, "a").write(f"## {pl['headline']}\n\nMarket view: {th['stance']}\n\nBitcoin ${th['price']:,.0f} on {th['as_of']}. {ok} of {len(status)} sources live.\n\n" + "\n".join(f"- {k}: {v}" for k, v in status.items()) + "\n")
     if not offline and str(status.get("btc", "")).startswith("failed"): sys.exit("No price source worked. Files were still written; see the list above.")
+    if str(status["main_plan"]).startswith("failed"): sys.exit(f"The main plan {status['main_plan']}")
     if status.get("live_test", "ok") != "ok": sys.exit(f"The live test {status['live_test']}")
     return out
 

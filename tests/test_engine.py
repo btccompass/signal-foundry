@@ -3,7 +3,7 @@ import numpy as np, pandas as pd
 os.environ.pop("GITHUB_STEP_SUMMARY", None)          # simulated results must never appear in the real run report
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 import trader
-from engine import brief, collect, intel, plan, validate
+from engine import brief, collect, intel, plan, safety, swing, validate
 
 class History(unittest.TestCase):
     @classmethod
@@ -114,8 +114,8 @@ class LiveTest(unittest.TestCase):
     """The paper accounts: every kind of order, and every way the data can go wrong."""
     F, G = .001, .0005                                      # spot and futures fee
     def Q(s, p=100.0): return {"Binance": (p, p), "OKX": (p, p), "Bitget": (p, p), "OKX futures": (p, p)}
-    def pl(s, day="2027-01-01", own=True, half=False, short=False, extra=False, price=100.0, votes=None):
-        return dict(as_of=day, price=price, stage="hold", compass=dict(as_of=votes or day), position=dict(owns=own), trim=dict(now={} if not half else dict(x=1), signal=None), short=dict(now=dict(x=1) if short else None, signal=None), extra=dict(on=extra, next=None))
+    def pl(s, day="2027-01-01", own=True, half=False, short=False, extra=False, price=100.0, votes=None, safe=None, main=0.0):
+        return dict(as_of=day, price=price, stage="hold", compass=dict(as_of=votes or day), position=dict(owns=own), trim=dict(now={} if not half else dict(x=1), signal=None), short=dict(now=dict(x=1) if short else None, signal=None), extra=dict(on=extra, next=None), safety=safe or dict(own=own, half=half, short=short), main=dict(as_of=day, size=main, ready=True, note=None))
     def now(s, day, h=0): return pd.Timestamp(day) + pd.Timedelta(days=1, hours=h, minutes=30)
     def go(s, st, p=100.0, h=0, q=None, rates=lambda a, b: (0.0, str(b)), **k):
         d = k.get("day", "2027-01-01"); return trader.step(st, s.pl(price=p, **k), s.Q(p) if q is None else q, s.now(d, h), rates)
@@ -152,7 +152,7 @@ class LiveTest(unittest.TestCase):
             held, o, _ = self.go(st, day="2027-01-03", rates=down); self.assertEqual((o, held["done"]), ([], "2027-01-02"))        # no closing without knowing the cost
         finally: trader.get = keep
     def test_one_order_a_day_however_often_it_runs(self):
-        st, o, row = self.go(None); self.assertEqual(len(o), 4); self.assertTrue(row)
+        st, o, row = self.go(None); self.assertEqual(len(o), 5); self.assertTrue(row)
         for h in range(1, 23): st, o, row = self.go(st, 100 + h, h=h); self.assertEqual((o, row), ([], None))
         self.assertEqual((st["days"], st["runs"]), (1, 23))
     def test_bad_data_places_nothing_and_the_next_good_run_catches_up(self):
@@ -160,7 +160,7 @@ class LiveTest(unittest.TestCase):
         bad = [dict(q={}), dict(q={"Binance": (100, 100)}), dict(q=far), dict(q=self.Q(180)), dict(q=nofut), dict(votes="2026-12-30"), dict(h=30)]
         for k in bad: n, o, row = self.go(st, **{**sell, **k}); self.assertEqual((o, row, n["done"]), ([], None, "2027-01-01"), k); self.assertTrue(n["problems"], k); self.assertEqual(n["accounts"], st["accounts"])
         n, o, _ = self.go(n, **sell); self.assertEqual({x["order"] for x in o}, {"Sell everything", "Open the short"}); self.assertEqual(n["accounts"]["hold"]["btc"], st["accounts"]["hold"]["btc"])
-        n, o, _ = self.go(st, day="2027-01-02", own=False, q=nofut); self.assertEqual(len(o), 3)                                  # futures are only needed when an order uses them
+        n, o, _ = self.go(st, day="2027-01-02", own=False, q=nofut); self.assertEqual(len(o), 4)                                  # futures are only needed when an order uses them
     def test_days_missed_in_an_outage_are_counted_and_caught_up(self):
         st, *_ = self.go(None); st, o, _ = self.go(st, day="2027-01-06", own=False, short=True); self.assertEqual((st["missed_days"], st["streak"]), (4, 1)); self.assertEqual([x["order"] for x in o if x["account"] == "plan"], ["Sell everything", "Open the short"])
     def test_a_crash_while_saving_repeats_nothing(self):
@@ -172,9 +172,9 @@ class LiveTest(unittest.TestCase):
             try:
                 with self.assertRaises(OSError): trader.run(self.pl("2027-01-02", own=False), self.now("2027-01-02"), self.Q())
             finally: os.replace = swap
-            self.assertEqual(json.load(open(f"{t}/data/paper.json"))["done"], "2027-01-01"); st = trader.run(self.pl("2027-01-02", own=False), self.now("2027-01-02"), self.Q()); self.assertEqual(sum(x["order"] == "Sell everything" for x in st["trades"]), 3)
-            os.remove(f"{t}/data/paper_trades.csv"); trader.run(self.pl("2027-01-02", own=False), self.now("2027-01-02", 1), self.Q()); self.assertEqual(sum(1 for _ in open(f"{t}/data/paper_trades.csv")), 8)
-            json.dump(dict(started="x"), open(f"{t}/data/paper.json", "w")); st = trader.run(self.pl(), self.now("2027-01-01"), self.Q()); self.assertEqual((len(st["trades"]), st["runs"]), (4, 1)); self.assertTrue(os.path.exists(f"{t}/data/paper_first_start.json"))
+            self.assertEqual(json.load(open(f"{t}/data/paper.json"))["done"], "2027-01-01"); st = trader.run(self.pl("2027-01-02", own=False), self.now("2027-01-02"), self.Q()); self.assertEqual(sum(x["order"] == "Sell everything" for x in st["trades"]), 4)
+            os.remove(f"{t}/data/paper_trades.csv"); trader.run(self.pl("2027-01-02", own=False), self.now("2027-01-02", 1), self.Q()); self.assertEqual(sum(1 for _ in open(f"{t}/data/paper_trades.csv")), 10)
+            json.dump(dict(started="x"), open(f"{t}/data/paper.json", "w")); st = trader.run(self.pl(), self.now("2027-01-01"), self.Q()); self.assertEqual((len(st["trades"]), st["runs"]), (5, 1)); self.assertTrue(os.path.exists(f"{t}/data/paper_first_start.json"))
         finally: trader.ROOT = keep; shutil.rmtree(t)
     def test_past_orders_replayed_through_the_account_match_the_plan(self):
         """Every trade the plan ever made, sent through the live code at the same prices and fees, must land on the plan's own curve."""
@@ -186,6 +186,138 @@ class LiveTest(unittest.TestCase):
         for i, (t, p) in enumerate(c.items()):
             q = dict(bid=p, ask=p, mid=p, buy_fee=k, sell_fee=k, buy_on="", sell_on="", futures=dict(bid=p, ask=p, fee=k, on="")); trader.follow(a, dict(own=bool(own.iloc[i]), half=H[i], short=S[i], extra=False), q, t); worst = max(worst, abs(trader.value(a, q, t) / 10000 / curve.iloc[i] - 1))
         self.assertLess(worst, .003)
+
+class EarlyExit(unittest.TestCase):
+    """The paper test that sells when a top seems to have come early."""
+    def test_it_needs_a_year_a_low_price_and_both_money_checks_against(self):
+        f = lambda days=400, close=90, dollar=False, money=False, out=False: safety.rule(dict(out=out, days=days), close, 100, dollar, money)
+        self.assertEqual(f(), "out"); self.assertIsNone(f(days=365)); self.assertIsNone(f(close=100)); self.assertIsNone(f(dollar=True)); self.assertIsNone(f(money=True)); self.assertIsNone(f(dollar=None)); self.assertIsNone(f(money=None))
+        self.assertEqual(f(out=True, dollar=True, money=True), "in"); self.assertIsNone(f(out=True, dollar=True)); self.assertIsNone(f(out=True, dollar=True, money=None))
+    def test_it_only_ever_sells_what_the_plan_holds_and_rejoins(self):
+        c, votes, up, *_ = plan.load(); own, *_ = plan.simulate(c, votes, up); avg = validate.load().close.rolling(safety.AVERAGE).mean().reindex(c.index).values
+        same, did, *_ = safety.replay(c, own, votes, up, lambda i, s: None); self.assertTrue((same.values == (own.values > 0)).all()); self.assertEqual(did, {})
+        hold, did, *_ = safety.replay(c, own, votes, up, lambda i, s: safety.rule(s, c.iloc[i], avg[i], False, False)); self.assertFalse((hold.values & ~(own.values > 0)).any()); self.assertIn("out", did.values())
+        for i, x in did.items(): self.assertEqual(bool(hold.iloc[i + 1]), x == "in"); self.assertEqual(bool(hold.iloc[i]), x == "out")      # decided at one close, done at the next
+        buys = np.where(np.diff(own.values) > 0)[0] + 1; self.assertTrue(all(hold.iloc[i] for i in buys))                                  # every buy of the plan brings it back in
+    def test_a_written_day_is_never_changed(self):
+        t = tempfile.mkdtemp(); shutil.copytree(f"{collect.ROOT}/data", f"{t}/data"); keep = plan.ROOT, validate.ROOT; plan.ROOT = validate.ROOT = t
+        try:
+            if os.path.exists(f"{t}/data/safety.json"): os.remove(f"{t}/data/safety.json")
+            c, *_ = plan.load(); now = c.index[-1] + pd.Timedelta(days=1, hours=2); i = pd.date_range(end=c.index[-1], periods=400); m = dict(dollar=pd.Series(np.arange(400) + 100.0, i))
+            a = safety.build(c, m, now); first = json.load(open(f"{t}/data/safety.json")); self.assertEqual(list(first), [str(c.index[-1].date())]); self.assertIs(a["dollar_helps"], False); self.assertIsNone(a["money_helps"])
+            m["dollar"] = m["dollar"][::-1].set_axis(i); b = safety.build(c, m, now); self.assertIs(b["dollar_helps"], True); self.assertEqual(json.load(open(f"{t}/data/safety.json")), first)
+            self.assertIsNone(safety.build(c, m, now + pd.Timedelta(days=60))["dollar_helps"])                                                # two-month-old figures are ignored
+            os.remove(f"{t}/data/safety.json"); safety.build(c, m, now, final=False); self.assertFalse(os.path.exists(f"{t}/data/safety.json"))
+        finally: plan.ROOT, validate.ROOT = keep; shutil.rmtree(t)
+    def test_the_account_joins_as_a_copy_then_goes_its_own_way(self):
+        L = LiveTest(); st, *_ = L.go(None); del st["accounts"]["safe"]; before = json.dumps(st["accounts"]); st, o, _ = L.go(st, h=1); self.assertEqual(st["accounts"]["safe"], st["accounts"]["plan"]); self.assertEqual(o, []); del st["accounts"]["safe"]; self.assertEqual(json.dumps(st["accounts"]), before)
+        st, *_ = L.go(st, h=2); st, o, row = L.go(st, 80, day="2027-01-02", safe=dict(own=False, half=False, short=False)); self.assertEqual([(x["account"], x["order"]) for x in o], [("safe", "Sell everything")])
+        n, o, _ = L.go(st, 60, day="2027-01-03"); self.assertEqual([(x["account"], x["order"]) for x in o], [("safe", "Buy")]); self.assertGreater(n["accounts"]["safe"]["btc"], n["accounts"]["plan"]["btc"])
+
+class MainPlan(unittest.TestCase):
+    """The main plan: its rule, its weekly money figures, its past results and its live account."""
+    @classmethod
+    def setUpClass(k):
+        k.full = validate.load().close.loc[:"2026-12-27"]; P = json.load(open(f"{ROOT}/data/plan.json")); k.start = P["chart"]["start"]; k.c = k.full.loc[k.start:]; k.letters = P["chart"]["plan"][:len(k.c)]; k.w = swing.weeks()
+        k.d = swing.signal(k.c, k.full, k.letters, k.w)
+    def test_every_answer_of_the_rule(self):
+        f = swing.decide
+        for L in "BKWTSDH": self.assertEqual(f(True, 0, 4, L)[0], 0); self.assertEqual(f(False, 1, 4, L)[0], 0); self.assertEqual(f(False, 0, 3, L)[0], 0)        # no help, no long; any help or a missing figure, no short
+        self.assertEqual({L: f(True, 1, 4, L)[0] for L in "BKWTSDH"}, dict(B=1, K=1, W=1, T=0, S=1, D=0, H=1)); self.assertEqual({L: f(False, 0, 4, L)[0] for L in "BKWTSDH"}, dict(B=0, K=-1, W=-1, T=-1, S=-1, D=-1, H=-1))
+        self.assertEqual(f(True, 1, 1, "K")[0], 1)
+    def test_it_waits_for_the_indicators_only_when_they_matter(self):
+        f = swing.needs_votes; self.assertFalse(f(True, 0, 4)); self.assertFalse(f(False, 1, 4)); self.assertFalse(f(False, 0, 3)); self.assertTrue(f(True, 1, 4)); self.assertTrue(f(False, 0, 4))
+        P = json.load(open(f"{ROOT}/data/plan.json")); t = tempfile.mkdtemp(); shutil.copytree(f"{ROOT}/data", f"{t}/data"); keep = swing.ROOT; swing.ROOT = t
+        try:
+            for day, need in (("2026-12-20", True), ("2026-07-01", False), ("2026-11-10", True), ("2024-03-05", True)):
+                n = (pd.Timestamp(day) - pd.Timestamp(self.start)).days + 1; q = {**P, "as_of": day, "compass": {**P["compass"], "as_of": str((pd.Timestamp(day) - pd.Timedelta(days=1)).date())}, "chart": {**P["chart"], "plan": P["chart"]["plan"][:n]}}
+                now = pd.Timestamp(day) + pd.Timedelta(days=1); self.assertEqual(swing.build({}, q, now + pd.Timedelta(minutes=4))["ready"], not need, day); self.assertTrue(swing.build({}, q, now + pd.Timedelta(hours=12))["ready"])
+        finally: swing.ROOT = keep; shutil.rmtree(t)
+    def test_no_day_uses_the_future(self):
+        """Cutting the data off at any day must give the same answer for that day."""
+        for t in ("2014-03-10", "2018-06-20", "2020-03-15", "2021-01-08", "2022-06-14", "2024-03-05", "2025-10-20", "2026-11-12"):
+            i = self.c.index.get_loc(t) + 1; q = swing.signal(self.c.iloc[:i], self.full.loc[:t], self.letters[:i], self.w.loc[:t]).iloc[-1]; o = self.d.loc[t]; self.assertEqual((q.side, q["size"]), (o.side, o["size"]), t)
+    def test_sizes_stay_inside_their_limits(self):
+        s = self.d["size"].abs(); s = s[s > 0]; self.assertGreaterEqual(s.min(), swing.MIN_SIZE); self.assertLessEqual(s.max(), swing.MAX_SIZE); self.assertTrue((np.sign(self.d["size"]) == self.d.side).all())
+    def inputs(self, week, move=0.0):
+        """Money figures for each series up to a Sunday, on the days they are really published for."""
+        i = pd.date_range(week - pd.Timedelta(days=400), week); r = pd.Series(np.linspace(0, 1, len(i)), i); W = lambda s, k: s[s.index.dayofweek == k]
+        return dict(dollar=100 + r * move, conditions=W(1 + r * move, 4), us2y=3 + r * move, fed_assets=W(7000 - r * move, 2), tga=W(800 + 0 * r, 2), rrp=5 + 0 * r, ecb=W(6000 + 0 * r, 4), boj=(700000 + 0 * r)[r.index.day == 1], eurusd=1.1 + 0 * r, usdjpy=150 + 0 * r)
+    def test_money_uses_only_figures_already_published(self):
+        w = pd.Timestamp("2026-12-20"); m = self.inputs(w, 1.0); a = swing.read_week(m, w); self.assertEqual([a[k][2] for k in swing.CHECKS], [False] * 4); self.assertEqual([swing.read_week(self.inputs(w, -1.0), w)[k][2] for k in swing.CHECKS], [True] * 4)
+        late = {k: s.where(s.index <= w - pd.Timedelta(days=swing.LAG[k]), 1e6) for k, s in m.items()}; self.assertEqual(swing.read_week(late, w), a)          # figures not out yet change nothing
+        for k in swing.LAG:
+            q = {x: s for x, s in m.items() if x != k}; r = swing.read_week(q, w); self.assertEqual([x for x in swing.CHECKS if r[x][2] is None], [dict(dollar="dollar", conditions="conditions", us2y="two_year").get(k, "global_money")])
+            q = {**m, k: m[k][m[k].index < w - pd.Timedelta(days=swing.OLD[k] + 5)]}; self.assertIn(None, [v[2] for v in swing.read_week(q, w).values()], k)      # far too old counts as missing
+    def test_a_week_is_written_once_and_a_missing_figure_never_trades(self):
+        t = tempfile.mkdtemp(); p = f"{t}/w.csv"; w = pd.Timestamp("2026-12-27"); nxt = w + pd.Timedelta(days=7); L = open(swing.path("history/money_weeks.csv")).read().splitlines(); open(p, "w").write("\n".join(x for x in L if x[:4] == "week" or x[:10] <= "2026-12-27") + "\n")
+        try:
+            before = open(p).read(); m = self.inputs(nxt, 1.0); sat = nxt - pd.Timedelta(days=1); h = lambda n: nxt + pd.Timedelta(days=1, hours=n)
+            self.assertIsNone(swing.update_weeks(m, sat, h(-20), p)); self.assertEqual(open(p).read(), before)                       # the week is not over
+            part = {k: v for k, v in m.items() if k != "us2y"}; self.assertIn("waiting", swing.update_weeks(part, nxt, h(1), p)); self.assertEqual(open(p).read(), before)
+            self.assertIn("without: two_year", swing.update_weeks(part, nxt, h(12), p)); q = swing.weeks(p).iloc[-1]; self.assertTrue(pd.isna(q.two_year)); self.assertEqual(q.dollar, 0)
+            done = open(p).read(); swing.update_weeks(self.inputs(nxt, -1.0), nxt, h(13), p); self.assertEqual(open(p).read(), done)
+            help_, known_ = swing.daily(swing.weeks(p), pd.DatetimeIndex([nxt])); self.assertEqual(swing.decide(False, help_.iloc[0], known_.iloc[0], "K")[0], 0)
+        finally: shutil.rmtree(t)
+    def test_saved_copies_cover_an_outage(self):
+        t = tempfile.mkdtemp(); os.makedirs(f"{t}/data"); keep, swing.ROOT = swing.ROOT, t
+        try:
+            w = pd.Timestamp("2026-12-20"); m = self.inputs(w, 1.0); a = swing.read_week(swing.remember(m), w); self.assertEqual(swing.read_week(swing.remember({}), w), a)
+            m["dollar"] = m["dollar"].iloc[-3:] + 5; o = swing.remember(m)["dollar"]; self.assertGreater(len(o), 300); self.assertGreater(o.iloc[-1], 105); self.assertLess(o.iloc[-4], 102)          # a newer figure replaces the old one, the rest stays
+        finally: swing.ROOT = keep; shutil.rmtree(t)
+    def test_an_account_by_hand(self):
+        i = pd.date_range("2027-01-01", periods=4); f, g = swing.SPOT_FEE + swing.SLIP, swing.FUTURES_FEE + swing.SLIP; p = pd.Series([100., 110, 99, 99], i)
+        v = swing.account(p, [.5, .5, 0, 0]); n = .5 / 100; cash = 1 - .5 * f - .5; self.assertAlmostEqual(v.iloc[1], cash + n * 110); self.assertAlmostEqual(v.iloc[3], cash + n * 99 * (1 - f))
+        v = swing.account(p, [-1., -1, 0, 0]); q = 1 - g - .01 * 10 - .01 * 100 * swing.SHORT_COST / 365.25; self.assertAlmostEqual(v.iloc[1], q); self.assertAlmostEqual(v.iloc[2], q + .01 * 11 - .01 * 110 * swing.SHORT_COST / 365.25 - .01 * 99 * g)
+        self.assertEqual(swing.split(1.6)[0], 1.0); self.assertAlmostEqual(swing.split(1.6)[1], .6); self.assertEqual(swing.split(-.7), (0.0, -.7)); self.assertEqual(swing.split(.4), (.4, 0.0))
+    def test_the_live_account_lands_on_the_past_curve(self):
+        """Every past order of the main plan, sent through the live code at the same prices, fees and costs."""
+        d = self.d.loc["2019-01-01":]; k, g = swing.SPOT_FEE + swing.SLIP, swing.FUTURES_FEE + swing.SLIP; curve = swing.account(d.close, d["size"]); a = trader.new_main(); worst = 0; last = None
+        for t, p, z in zip(d.index, d.close, d["size"]):
+            if a["fut"] and last: a["fut"]["funding"] += abs(a["fut"]["btc"]) * last * (swing.LONG_COST if a["fut"]["btc"] > 0 else swing.SHORT_COST) / 365.25
+            q = dict(bid=p, ask=p, mid=p, buy_fee=k, sell_fee=k, buy_on="", sell_on="", futures=dict(bid=p, ask=p, fee=g, on="")); trader.follow_main(a, float(z), q, t); self.assertEqual(trader.follow_main(a, float(z), q, t), []); worst = max(worst, abs(trader.value(a, q, t) / 10000 / curve[t] - 1)); last = p
+        self.assertLess(worst, .01)
+    def test_the_live_account_long_short_and_funding(self):
+        L = LiveTest(); st, *_ = L.go(None); self.assertEqual(st["accounts"]["main"]["cash"], 10000.0); names = lambda o: [x["order"] for x in o if x["account"] == "main"]
+        st, o, row = L.go(st, 100, day="2027-01-02", main=1.5); a = st["accounts"]["main"]; self.assertEqual(names(o), ["Buy with futures", "Buy"]); self.assertAlmostEqual(a["fut"]["btc"], 50); self.assertGreaterEqual(a["cash"], -1e-9); self.assertEqual(row["main_size"], 1.5)
+        st, o, _ = L.go(st, 110, day="2027-01-03", main=-.5, rates=lambda x, y: (.001, str(y))); a = st["accounts"]["main"]; self.assertEqual(names(o), ["Close the futures long", "Sell everything"]); self.assertLess(a["fut"]["btc"], 0); self.assertEqual(a["btc"], 0.0)
+        v = trader.value(a, trader.market(L.Q(110)), L.now("2027-01-03")); self.assertAlmostEqual(v, 10000 + 1000 + 500 - 5.5 - (10000 / 1.001 * .001) - 5000 * .0005, delta=25)
+        st, o, _ = L.go(st, 100, day="2027-01-04", main=0.0, rates=lambda x, y: (.001, str(y))); a = st["accounts"]["main"]; self.assertEqual(names(o), ["Close the short"]); self.assertIsNone(a["fut"]); self.assertGreater(a["cash"], v + 400)             # a short earns when the price falls
+    def test_the_second_account_never_goes_above_all_the_money(self):
+        L = LiveTest(); st, *_ = L.go(None); st, o, _ = L.go(st, 100, day="2027-01-02", main=1.6); a = st["accounts"]["calm"]; self.assertEqual([x["order"] for x in o if x["account"] == "calm"], ["Buy"]); self.assertIsNone(a["fut"]); self.assertEqual(a["size"], 1.0); self.assertGreaterEqual(a["cash"], -1e-9)
+        st, o, _ = L.go(st, 100, day="2027-01-03", main=1.2); self.assertEqual([x["order"] for x in o if x["account"] == "calm"], []); self.assertTrue([x for x in o if x["account"] == "main"])
+        st, o, _ = L.go(st, 100, day="2027-01-04", main=-1.8); self.assertAlmostEqual(st["accounts"]["calm"]["fut"]["btc"] * 100 / trader.value(st["accounts"]["calm"], trader.market(L.Q()), L.now("2027-01-04")), -1, places=2)
+    def test_the_bounce_buy(self):
+        b, T, *_ = swing.bounce(self.d, self.full); s = self.d["size"]; self.assertTrue((b[s != 0] == s[s != 0]).all()); x = b[(s == 0) & (b != 0)]; self.assertTrue((x > 0).all() and (x <= 1).all())      # it never touches the main plan's own trades
+        for i, j, w in T: self.assertLess(self.d.close.iloc[i] / self.d.average.iloc[i], .95); self.assertGreater(self.d.close.iloc[i], self.full.loc[:self.d.index[i]].iloc[-10:].mean())
+        for t in ("2019-10-10", "2022-02-01", "2022-07-05", "2026-12-15"): self.assertEqual(swing.bounce(self.d.loc[:t], self.full.loc[:t])[0].iloc[-1], b[t], t)                                        # no day uses the future
+        L = LiveTest(); st, *_ = L.go(None); p = L.pl("2027-01-02"); p["main"]["bounce"] = dict(size=.5); st, o, _ = trader.step(st, p, L.Q(), L.now("2027-01-02"), lambda a, b: (0.0, str(b))); self.assertEqual([(x["account"], x["order"]) for x in o], [("bounce", "Buy")])
+    def test_a_funding_outage_cannot_trap_a_trade(self):
+        L = LiveTest(); st, *_ = L.go(None); st, *_ = L.go(st, day="2027-01-02", main=-1.0); self.assertLess(st["accounts"]["main"]["fut"]["btc"], 0)
+        def down(a, b): raise RuntimeError("down")
+        n, o, _ = L.go(st, day="2027-01-03", main=0.0, rates=down, h=5); self.assertEqual(o, []); self.assertTrue(n["main_waiting"])
+        n, o, _ = L.go(n, day="2027-01-03", main=0.0, rates=down, h=6); self.assertEqual({x["order"] for x in o}, {"Close the short"}); self.assertIsNone(n["accounts"]["main"]["fut"]); self.assertEqual(n["funding_estimated"], 1); self.assertLess(n["accounts"]["main"]["cash"], 10000 - 10)
+    def test_every_trade_has_a_reason_to_end(self):
+        d = self.d.loc[swing.START:]; T = swing.trades(d, swing.account(d.close, d["size"])); self.assertEqual({x["why_exit"] for x in T if x["end"]}, {"average", "money", "cycle"}); self.assertEqual([x["why_exit"] for x in T if x["start"] >= "2026"], ["average", "average", "money", "cycle"])
+    def test_the_live_account_waits_when_it_should(self):
+        L = LiveTest(); st, *_ = L.go(None)
+        def go(**k):
+            p = L.pl("2027-01-02", main=-1.0); q = k.pop("q", L.Q()); r = k.pop("rates", lambda a, b: (0.0, str(b))); p["main"] = None if k.get("gone") else {**p["main"], **k}; return trader.step(st, p, q, L.now("2027-01-02"), r)
+        for k in (dict(gone=1), dict(ready=False, note="waiting for this week's figures: dollar"), dict(as_of="2027-01-01"), dict(q={x: y for x, y in L.Q().items() if x != "OKX futures"}), dict(q={})):
+            n, o, _ = go(**k); self.assertEqual([x for x in o if x["account"] == "main"], []); self.assertTrue(n["main_waiting"], k); self.assertEqual(n["main_done"], "2027-01-01")
+        n, o, _ = go(); self.assertEqual([x["order"] for x in o if x["account"] == "main"], ["Open a short"]); self.assertIsNone(n["main_waiting"]); m, o, _ = trader.step(n, L.pl("2027-01-02", main=-1.0), L.Q(), L.now("2027-01-02", 3), lambda a, b: (0.0, str(b))); self.assertEqual(o, [])
+    def test_the_page_data_adds_up(self):
+        t = tempfile.mkdtemp(); shutil.copytree(f"{ROOT}/data", f"{t}/data"); keep = swing.ROOT; swing.ROOT = t
+        try:
+            P = json.load(open(f"{ROOT}/data/plan.json")); o = swing.build({}, P, pd.Timestamp(P["as_of"]) + pd.Timedelta(days=1, hours=1)); e = 1.0
+            for x in o["trades"]: e *= 1 + x["pot_pct"] / 100
+            d = swing.signal(self.full.loc[self.start:P["as_of"]], self.full, P["chart"]["plan"], swing.weeks()).loc[swing.START:]; self.assertAlmostEqual(e / swing.account(d.close, d["size"]).iloc[-1], 1, delta=.03)      # the trades multiply up to the curve
+            self.assertEqual(len(o["chart"]["side"]), len(d)); self.assertEqual({x["side"] for x in o["trades"]}, {1, -1}); self.assertTrue(swing.log(o)); self.assertFalse(swing.log(o))
+            for day in ("2026-11-10", "2024-03-05", P["as_of"]):                                                              # short, long and cash must all make a file a browser can read
+                n = (pd.Timestamp(day) - pd.Timestamp(self.start)).days + 1; q = {**P, "as_of": day, "compass": {**P["compass"], "as_of": day}, "chart": {**P["chart"], "plan": P["chart"]["plan"][:n]}}
+                m = swing.build({}, q, pd.Timestamp(day) + pd.Timedelta(days=1, hours=2)); json.dumps(m, allow_nan=False, default=lambda x: x.item()); self.assertEqual(m["side"], {"2026-11-10": -1, "2024-03-05": 1}.get(day, m["side"]))
+            r = next(x for x in o["results"] if x["year"] == 2019)["main"]; self.assertGreater(r["per_year_pct"], 60); self.assertLess(r["worst_fall_pct"], 40)
+        finally: swing.ROOT = keep; shutil.rmtree(t)
 
 class Macro(unittest.TestCase):
     def test_three_months_means_three_months(self):
@@ -199,15 +331,16 @@ class Pipeline(unittest.TestCase):
     """The whole live path against simulated source replies, in a temporary copy of the project."""
     def setUp(self):
         self.t = tempfile.mkdtemp(); self.r = f"{self.t}/r"; shutil.copytree(ROOT, self.r, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-        for f in ("data/latest.json", "data/observations.csv", "data/alerts.json", "data/plan.json", "data/plan_log.csv", "data/brief.json", "data/paper.json", "data/paper_log.csv", "data/paper_trades.csv"):
+        for f in ("data/latest.json", "data/observations.csv", "data/alerts.json", "data/plan.json", "data/plan_log.csv", "data/brief.json", "data/paper.json", "data/paper_log.csv", "data/paper_trades.csv", "data/safety.json", "data/main.json", "data/main_log.csv", "data/money_inputs.json"):
             if os.path.exists(f"{self.r}/{f}"): os.remove(f"{self.r}/{f}")
         import run; self.run_mod = run; self.keep = (run.R, collect.ROOT, validate.ROOT, collect.get, collect.time.sleep); self.pk = (plan.ROOT, plan.get)
-        run.R = collect.ROOT = validate.ROOT = plan.ROOT = brief.ROOT = trader.ROOT = self.r; collect.time.sleep = lambda s: None
+        run.R = collect.ROOT = validate.ROOT = plan.ROOT = brief.ROOT = trader.ROOT = swing.ROOT = self.r; collect.time.sleep = lambda s: None
         h = f"{self.r}/data/history/btc_daily.csv"; d = pd.read_csv(h, dtype={"date": str}); d = d[d.date <= "2026-12-24"]; d.to_csv(h, index=False)
         q = f"{self.r}/data/history/compass.csv"; k = pd.read_csv(q, dtype={"date": str}); k[k.date <= "2026-12-24"].to_csv(q, index=False)
+        q = f"{self.r}/data/history/money_weeks.csv"; k = open(q).read().splitlines(); open(q, "w").write("\n".join(x for x in k if x[:4] == "week" or x[:10] <= "2026-12-13") + "\n")
         d = d.reset_index(drop=True); self.last = pd.Timestamp(d.date.iloc[-1]); self.px = float(d.close.iloc[-1]); self.mv = d
     def tearDown(self):
-        r = self.run_mod; r.R, collect.ROOT, validate.ROOT, collect.get, collect.time.sleep = self.keep; plan.ROOT, plan.get = self.pk; brief.ROOT = trader.ROOT = self.pk[0]; trader.get = plan.get; shutil.rmtree(self.t)
+        r = self.run_mod; r.R, collect.ROOT, validate.ROOT, collect.get, collect.time.sleep = self.keep; plan.ROOT, plan.get = self.pk; brief.ROOT = trader.ROOT = swing.ROOT = self.pk[0]; trader.get = plan.get; shutil.rmtree(self.t)
     votes = (12, 0)
     def fake(self, now, price, mvrv, down=()):
         days = pd.date_range(end=now.normalize() - pd.Timedelta(days=1), periods=900); ms = lambda t: int(t.timestamp() * 1000)
@@ -228,7 +361,7 @@ class Pipeline(unittest.TestCase):
                 n, col, v = next(x for x in (("mvrv-ratio", "mvrv_ratio", mvrv), ("z-score", "mvrv_z_score", 0), ("realized-price", "realized_price_usd", price / mvrv), ("puell", "puell_multiple", .5), ("bitcoin-price", "btc_close_usd", price)) if x[0] in url)
                 return Rp(f"date,{col}\n" + "\n".join(f"{t.date()},{v}" for t in days))
             if "fng" in url: return Rp(j=dict(data=[dict(timestamp=str(int(t.timestamp())), value="15") for t in days]))
-            if "funding-rate-history" in url: return Rp(j=dict(data=[dict(fundingTime=str(ms(t)), fundingRate="-0.0001") for t in days[-90:]]))
+            if "funding-rate-history" in url: return Rp(j=dict(data=[dict(fundingTime=str(ms(t)), fundingRate="-0.0001", realizedRate="-0.0001") for t in days[-90:]]))
             if "open-interest" in url: return Rp(j=dict(data=[dict(ts=str(ms(now)), oiCcy="30000")]))
             if "deribit" in url: return Rp(j=dict(result=dict(data=[[ms(t), 1, 1, 1, 55] for t in days])))
             if "stablecoincharts" in url: return Rp(j=[dict(date=str(int(t.timestamp())), totalCirculatingUSD=dict(peggedUSD=3e11)) for t in days])
@@ -238,16 +371,16 @@ class Pipeline(unittest.TestCase):
         t = self.last + pd.Timedelta(days=2, minutes=23); self.fake(t, self.px, .99); a = self.run_mod.main(now=t)
         self.assertTrue(all(v.startswith("ok") for v in a["sources"].values()), a["sources"]); self.assertEqual(a["changes"], []); self.assertEqual(a["thesis"]["missing"], [])
         self.assertEqual(a["observations"]["btc"]["as_of"], str((t.normalize() - pd.Timedelta(days=1)).date()))
-        self.assertEqual(json.load(open(f"{self.r}/data/plan.json"))["stage"], "buy_zone"); b = json.load(open(f"{self.r}/data/brief.json")); self.assertEqual((b["phase"], b["missing"], b["changed"]), ("bottom", [], [])); self.assertIn(b["money"], (0, 1, 2)); self.assertIn("The plan says: Buy.", b["where"][2])
-        w = json.load(open(f"{self.r}/data/paper.json")); self.assertEqual([(o["account"], o["order"]) for o in w["trades"]], [("spot", "Buy"), ("plan", "Buy"), ("extra", "Buy"), ("hold", "Buy")]); self.assertEqual(w["problems"], []); self.assertEqual(w["days"], 1)
+        self.assertEqual(json.load(open(f"{self.r}/data/plan.json"))["stage"], "buy_zone"); b = json.load(open(f"{self.r}/data/brief.json")); self.assertEqual((b["phase"], b["missing"], b["changed"]), ("bottom", [], [])); self.assertIn(b["money"], range(5)); self.assertIn("2026-12-20", open(f"{self.r}/data/history/money_weeks.csv").read()); self.assertIn("The main plan says: Stay in cash. The cycle plan says: Buy.", b["where"][2])
+        w = json.load(open(f"{self.r}/data/paper.json")); self.assertEqual([(o["account"], o["order"]) for o in w["trades"]], [("spot", "Buy"), ("plan", "Buy"), ("extra", "Buy"), ("hold", "Buy"), ("safe", "Buy"), ("bounce", "Buy")]); self.assertEqual(w["problems"], []); self.assertEqual(w["days"], 1); self.assertEqual((w["main_done"], w["main_waiting"], w["values"]["main"]), (w["done"], None, 10000.0)); self.assertEqual(len(json.load(open(f"{self.r}/data/money_inputs.json"))), 10); self.assertEqual(sum(1 for _ in open(f"{self.r}/data/main_log.csv")), 2)
         self.votes = (3, 0); t2 = t + pd.Timedelta(days=1); self.fake(t2, self.px * 1.6, 1.5); h = self.run_mod.pd; b = self.run_mod.main(now=t2)
         text = " ".join(c["text"] for c in b["changes"]); self.assertIn("MVRV crossed above 1", text); self.assertIn("closed above its 200-day", text); self.assertIn("thesis changed", text)
         b = json.load(open(f"{self.r}/data/brief.json")); self.assertIn("3 indicators say cheap, against 12 the day before.", b["changed"]); again = self.run_mod.main(now=t2 + pd.Timedelta(hours=1)); self.assertIn("3 indicators say cheap, against 12 the day before.", json.load(open(f"{self.r}/data/brief.json"))["changed"]); self.assertNotIn("summary", again["sources"])
         self.assertTrue(any(f.endswith("-change.md") and str(t2.date()) in f for f in os.listdir(f"{self.r}/drafts")))
-        self.assertIn("The plan moved to a new stage", text)
+        self.assertIn("The cycle plan moved to a new stage", text)
         t3 = t2 + pd.Timedelta(days=1); self.fake(t3, self.px * 1.6, 1.5, down=("binance", "fred", "okx", "alternative")); c = self.run_mod.main(now=t3)
         self.assertIn("coinbase", c["sources"]["btc"]); self.assertIn("Macro and liquidity", c["thesis"]["missing"]); self.assertTrue(any(x["level"] == "data" for x in c["changes"]))
-        o = json.load(open(f"{self.r}/data/brief.json")); self.assertIsNone(o["money"]); self.assertIn("the dollar", o["missing"]); self.assertIn("could not be read", o["lead"]); self.assertEqual(o["going"][0]["view"], "No view today")
+        o = json.load(open(f"{self.r}/data/brief.json")); self.assertIsNotNone(o["money"]); self.assertNotIn("the dollar", o["missing"])
         n = sum(1 for _ in open(f"{self.r}/data/observations.csv")); self.run_mod.main(now=t3); self.assertEqual(n, sum(1 for _ in open(f"{self.r}/data/observations.csv")))
     def test_no_price_anywhere(self):
         t = self.last + pd.Timedelta(days=6); self.fake(t, self.px, .99, down=("binance", "coinbase", "bitcoin-price"))
