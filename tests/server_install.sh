@@ -8,7 +8,7 @@ sudo env BOT_FROM="$BOT_FROM" BOT_USER="$USER" BOT_INSTALLER="file://$PWD/mexc/i
 test "$(stat -c %U "$HOME/mexc-bot/mexc_bot.py")" = "$USER"; test "$(systemctl show -p User --value mexc-bot)" = "$USER"
 # real money is refused here, because GitHub's computers are in the US, and no key is right
 { for x in real Australia no abc def; do sleep 4; echo "$x"; done; sleep 25; echo no; sleep 5; } | script -qec "bot setup" /dev/null | tee /tmp/real.txt || true
-grep -q "STOP  Country of this computer" /tmp/real.txt; grep -q "OK    Bitcoin contract" /tmp/real.txt; grep -q "OK    Past prices for the emergency exit: 50 days" /tmp/real.txt; grep -q "STOP  The keys work" /tmp/real.txt; grep -q "Real money stays off" /tmp/real.txt; rm "$HOME/mexc-bot/keys.json"
+grep -q "STOP  Country of this computer" /tmp/real.txt; grep -q "OK    Bitcoin contract" /tmp/real.txt; grep -q "OK    Past prices for the emergency exit: 50 days" /tmp/real.txt; grep -q "STOP  The keys work: 402: the key is wrong" /tmp/real.txt; grep -q "Real money stays off" /tmp/real.txt; rm "$HOME/mexc-bot/keys.json"
 printf 'pretend\n1000\nyes\n\n' | bot setup | tee /tmp/setup.txt
 grep -q "Sent. If nothing arrives" /tmp/setup.txt
 topic=$(python3 -c "import json;print(json.load(open('$HOME/mexc-bot/settings.json'))['phone_alerts'])")

@@ -9,7 +9,7 @@ KEY, SECRET = "mx0test", "s3cret"
 
 class Fake:
     """One futures account in hedge mode, cross margin."""
-    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None; s.book = {}; s.days = [price] * 50; s.gap = False; s.min = 0.0; s.locked = False
+    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None; s.book = {}; s.days = [price] * 50; s.gap = False; s.min = 0.0; s.locked = False; s.says = {}
     def equity(s): return s.cash + 1e-4 * (s.pos[1] * (s.price - s.avg[1]) - s.pos[2] * (s.price - s.avg[2]))
     def shown(s):
         """A slow exchange goes on showing the old position for a while."""
@@ -37,7 +37,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(s): s.go(s.rfile.read(int(s.headers["Content-Length"])).decode())
     def go(s, body):
         f, u = H.f, urlparse(s.path); p = u.path.replace("/api/v1/", ""); ok = lambda d: s.out(dict(success=True, code=0, data=d))
-        if f.status: return s.out({}, f.status)
+        if f.status: return s.out(f.says, f.status)
         if p.startswith("private/"):
             t = s.headers["Request-Time"]; good = hmac.new(SECRET.encode(), (KEY + t + (body or u.query)).encode(), hashlib.sha256).hexdigest()
             if s.headers["ApiKey"] != KEY or s.headers["Signature"] != good or abs(time.time() * 1000 + f.skew - int(t)) > 1e4: return s.out(dict(success=False, code=602, message="signature"))
@@ -201,6 +201,18 @@ class T(unittest.TestCase):
         s.assertEqual(len(sent), 1); s.ex.order = keep
         with s.assertRaises(B.Stop): s.go(2)
         s.assertEqual(s.f.orders, []); s.st["last"]["time"] -= B.GONE; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2)
+    def test_answers_inside_an_error_page(s):
+        s.go(0); s.f.status = 401; s.f.says = dict(success=False, code=402, message="API Key expired, please apply again")
+        with s.assertRaisesRegex(B.Refused, "wrong or has expired"): s.go(2)
+        s.f.status = 403; s.f.says = dict(success=False, code=406, message="ip")
+        with s.assertRaisesRegex(B.Refused, "another internet address"): s.go(2)
+        s.f.status = 429; s.f.says = dict(success=False, code=510, message="too often")
+        with s.assertRaises(B.Stop): s.go(2)
+        s.f.says = {}
+        with s.assertRaises(B.Stop): s.go(2)
+        s.f.status = None; s.go(2); n = len(s.f.orders); s.f.refuse = 510                                   # busy while closing: no alarm, and it goes on later
+        with s.assertRaises(B.Stop): s.go(0)
+        s.assertNotIn("halted", s.st); s.assertEqual(len(s.f.orders), n); s.f.refuse = None; s.st["last"]["time"] -= B.GONE; s.go(0); s.assertEqual(s.net(), 0)
     def test_it_switches_to_hedge_mode_itself(s):
         s.f.mode = 2; s.go(0); s.assertEqual(s.f.mode, 1); s.go(1); s.assertGreater(s.net(), 0)
         H.f = s.f = Fake(); s.f.mode = 2; s.f.pos[1] = 3; s.st = {}

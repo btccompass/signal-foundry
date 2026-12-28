@@ -87,14 +87,22 @@ def http(method, url, headers=None, body=None, timeout=15):
     try:
         with urllib.request.urlopen(q, timeout=timeout) as r: return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
-        t = e.read().decode(errors="replace")[:200]
+        t = e.read().decode(errors="replace")[:300]
+        if 400 <= e.code < 500:                              # MEXC puts some of its own answers in an error page. Those are read like any other answer
+            try: j = json.loads(t)
+            except ValueError: j = None
+            if isinstance(j, dict) and j.get("success") is False and j.get("code"): return j
         if e.code in (403, 451): raise Halt(f"MEXC refused the connection ({e.code}). It does this in countries it does not serve. {t}")
         raise Stop(f"the server answered {e.code}: {t}")
     except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError, OSError) as e:
         if "CERTIFICATE_VERIFY" in str(e): raise Stop("Python cannot check security certificates. On a Mac, open the Python folder in Applications and run Install Certificates")
         raise Stop(f"no usable answer from {urllib.parse.urlparse(url).netloc}: {str(e)[:80]}")
 
+PLAIN = {401: "MEXC does not know this key", 402: "the key is wrong or has expired", 406: "the key is linked to another internet address than this computer's", 602: "the secret key is wrong", 2005: "not enough money in the futures wallet", 6001: "MEXC has restricted trading on this account", 6002: "MEXC has restricted trading on this account"} | {k: "the key may not do this. It needs reading and orders for futures" for k in (511, 701, 702, 703, 704)}
+BUSY = (500, 501, 506, 510, 603, 604, 801)                  # MEXC is busy or closed for a moment: not a no, so the next check looks again
 def good(j):
+    if isinstance(j, dict) and not j.get("success") and j.get("code") in BUSY: raise Stop(f"MEXC is busy ({j['code']}: {j.get('message')})")
+    if isinstance(j, dict) and not j.get("success") and j.get("code") in PLAIN: raise Refused(f"{j['code']}: {PLAIN[j['code']]}")
     if not isinstance(j, dict) or not j.get("success"): raise Refused(f"{(j or {}).get('code')}: {(j or {}).get('message') or (j or {}).get('msg') or 'no reason given'}")
     return j.get("data")
 
