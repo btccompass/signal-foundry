@@ -24,11 +24,13 @@ API, SYMBOL = "https://api.mexc.com", "BTC_USDT"
 TIMES, MOST = 3, 4.0                    # the page's "3x risk" level: trades 3 times normal, never more than 4 times the money
 LEVERAGE = 5                            # the setting MEXC asks for. The trade itself never opens above MOST
 FEE = .0008                             # MEXC's fee for an instant order sent by a program, checked 28 December 2026
+TEST = 6.0                              # dollars in each order of the small real test
 REACH = .003                            # an order never pays more than 0.3% past the best price
 LATE = 6                                # hours without a usable answer before the phone is told, and before the emergency exit may act
 SILENT, BEAT = "3h", 1800               # the phone is told this long after the computer's last sign of life, which is sent every BEAT seconds
 NEAR = .005                             # the emergency exit needs the price at least 0.5% past its average
 BARRED = ("canada", "united states", "usa", "us", "united kingdom", "uk", "france", "netherlands", "hong kong", "singapore", "china", "malaysia", "kazakhstan", "russia", "belarus", "north korea", "cuba", "iran", "sudan")
+BARRED_CODES = "CA US GB FR NL HK SG CN MY KZ RU BY KP CU IR SD".split()
 DEFAULTS = {"real_money": "no", "country_i_am_in": "", "start_money": 1000, "phone_alerts": ""}
 path = lambda n: os.path.join(HERE, n)
 
@@ -68,6 +70,16 @@ def read(n, other=None):
 def write(n, x):
     with open(path(n) + ".tmp", "w", encoding="utf-8") as f: json.dump(x, f, indent=1); f.flush(); os.fsync(f.fileno())
     os.replace(path(n) + ".tmp", path(n))
+
+def where():
+    """The country this computer's internet address belongs to, such as AU. Empty when it cannot be told."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request("https://www.cloudflare.com/cdn-cgi/trace", headers={"User-Agent": "Mozilla/5.0"}), timeout=10) as r: return next((x[4:].strip() for x in r.read().decode().splitlines() if x.startswith("loc=")), "")
+    except Exception: return ""
+_place = [0.0, ""]
+def place():
+    if time.time() - _place[0] > 21600: _place[:] = [time.time(), where()]
+    return _place[1]
 
 # ---------- MEXC ----------
 def http(method, url, headers=None, body=None, timeout=15):
@@ -121,7 +133,12 @@ class Real(Market):
         sign = hmac.new(s.secret.encode(), (s.key + t + (body or query)).encode(), hashlib.sha256).hexdigest()
         return good(http(method, f"{s.api}/api/v1/private/{p}" + (f"?{query}" if query else ""), {"ApiKey": s.key, "Request-Time": t, "Signature": sign}, body or None))
     def ready(s):
-        if s.private("GET", "position/position_mode") != 1: raise Halt("set the position mode to Hedge Mode in MEXC's futures settings")
+        if s.private("GET", "position/position_mode") != 1:      # an API-only sub-account has no screen to change this on, so the bot does it
+            if s.private("GET", "position/open_positions"): raise Halt("the account is in one-way mode and holds a trade. Close it, and the bot switches to Hedge Mode by itself")
+            try: s.private("POST", "position/change_position_mode", {"positionMode": 1})
+            except Refused as e: raise Halt(f"MEXC would not switch the account to Hedge Mode ({e})")
+            if s.private("GET", "position/position_mode") != 1: raise Halt("set the position mode to Hedge Mode in MEXC's futures settings")
+            say("The account was switched to Hedge Mode.")
         if s.private("GET", "order/list/open_orders", {"page_num": 1, "page_size": 20}): raise Halt("there are open orders this bot did not place. Use a separate account for it")
     def equity(s):
         d = s.private("GET", "account/assets"); return next((float(x["equity"]) for x in d if x["currency"] == "USDT"), 0.0)
@@ -226,6 +243,8 @@ def settle(ex, st, save, k):
         except Stop as e: say(f"No clear answer to the order, so checking the account: {e}")
         except Refused as e:
             st["last"] = None; save()
+            if str(e).startswith("7008") and want and have * want > 0:      # what is left to trade is under MEXC's smallest order, so the trade is close enough
+                say("The rest is under MEXC's smallest order, so it stays as it is."); st.update(goal=have, holds=have, pending=False); save(); return True
             if closing: raise Halt(f"MEXC refused to close the trade ({e}). Close it by hand in the app")
             raise Stop(f"MEXC refused the order ({e})")
     resolve(ex, st, save); st["holds"] = ex.position(); save()
@@ -290,6 +309,7 @@ def account():
     here = str(c["country_i_am_in"]).strip().lower()
     if not here: raise Halt("write the country you are in now in settings.json")
     if here in BARRED: raise Halt(f"MEXC does not allow trading from {c['country_i_am_in']}. Leave real_money on \"no\" until you are somewhere it does")
+    if place() in BARRED_CODES: raise Halt(f"this computer is in a country MEXC does not serve ({place()}), so no real orders are sent from it")
     return Real(*keys()), "state.json", float(c["start_money"])
 
 def lock():
@@ -337,24 +357,63 @@ def setup():
         c["country_i_am_in"] = ask("Which country are you in right now?", bool)
         if c["country_i_am_in"].strip().lower() in BARRED: print(f"\nMEXC does not allow trading from {c['country_i_am_in']}. The bot stays on pretend money."); real = False
     num = lambda x: x.replace(".", "", 1).isdigit() and float(x) >= 20
-    c["start_money"] = float(ask("How many dollars does it start with? (20 or more)", num, "Type a number, such as 100.")); c["real_money"] = "no"
+    if not real: c["start_money"] = float(ask("How many dollars does it start with? (20 or more)", num, "Type a number, such as 100."))
+    c["real_money"] = "no"
     if ask("Messages on your phone when something changes, or when the bot or this computer stops working? They hold no amounts. Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes":
         c["phone_alerts"] = c["phone_alerts"] or "bot-" + secrets.token_urlsafe(18); print(f"\nInstall the free app ntfy, tap +, and subscribe to this exact name:\n   {c['phone_alerts']}\nKeep the name to yourself.\n"); write("settings.json", c); input("Press Enter when you have done that, and a test message is sent: "); print("Sent. If nothing arrives within a minute, check the name.\n" if phone("Test: messages from the bot work.") else "It could not be sent. Check the internet connection and run the setup again.\n")
     else: c["phone_alerts"] = ""
     write("settings.json", c)
     if real:
-        main("keys"); main("check")
-        if ask("\nIs that the right account, with only the money for this in it? Type YES to switch real money on:") == "YES": c["real_money"] = "yes"; write("settings.json", c); print("\nReal money is ON. Next, run the small order test: python mexc_bot.py test")
-        else: print("\nReal money stays off.")
+        main("keys")
+        while not checklist():
+            x = ask("\nFix the lines that say STOP, then press Enter to check again. Type keys to enter the keys again, or no to leave it on pretend money:").lower()
+            if x == "no": real = False; break
+            if x == "keys": main("keys")
+        if real:
+            c["start_money"] = math.ceil(Real(*keys()).equity() * 100) / 100
+            if ask(f"\nThe account holds ${c['start_money']:,.2f}. Is that the right account, with only the money for this in it? Type YES to go on:") == "YES":
+                c["real_money"] = "yes"; write("settings.json", c); passed = False      # it stays on only if the small orders work
+                try: passed = main("test")
+                except (Stop, Halt, Refused) as e: print(f"\nThe order test did not finish: {e}.")
+                finally:
+                    if not passed: c["real_money"] = "no"; write("settings.json", c)
+                if passed: print("\nReal money is ON.")
+        if c["real_money"] == "no": print("\nReal money stays off.")
     if c["real_money"] == "no": print("\nIt runs with pretend money.")
-    print("To start it: python mexc_bot.py loop\n")
+    if not os.path.exists("/usr/local/bin/bot"): print("To start it: python mexc_bot.py loop\n")
+
+def checklist():
+    """Every single thing a real trade needs, one line each. It never trades. True when all is well."""
+    ok = []; now = datetime.now(timezone.utc); ex = None
+    def step(name, f):
+        try: r = f(); say(f"  OK    {name}{': ' + r if r else ''}"); ok.append(True)
+        except (Stop, Halt, Refused) as e: say(f"  STOP  {name}: {e}"); ok.append(False)
+        except Exception as e: say(f"  STOP  {name}: {type(e).__name__} {str(e)[:80]}"); ok.append(False)
+    def country():
+        if place() in BARRED_CODES: raise Stop(f"this computer is in {place()}, which MEXC does not serve")
+        return place() or "could not be told"
+    def money():
+        e = ex.equity()
+        if e < 20: raise Stop(f"only ${e:,.2f} in the futures wallet. Move USDT there with Transfer")
+        return f"${e:,.2f}"
+    def contract():
+        if not ex.contract()["api"]: raise Stop("MEXC has switched off automated trading for it")
+    def mode(): ex.ready(); return "Hedge Mode, no other orders"
+    def holds(): p = ex.position(); return f"{p:g} contracts" if p else "no trade open"
+    def phone_(): return "set up" if (read("settings.json") or {}).get("phone_alerts") else "not set up"
+    ex = Real(*keys()); say("Checking everything. Nothing is traded.")
+    step("Country of this computer", country); step("MEXC answers", lambda: f"clock {abs(ex.clock()):.0f} ms apart"); step("Bitcoin contract", contract); step("The keys work", lambda: (ex.private("GET", "account/assets"), "")[1])
+    step("Account mode", mode); step("Money in the futures wallet", money); step("Open trade", holds); step("Past prices for the emergency exit", lambda: f"{len(ex.closes(now, 50))} days")
+    step("Today's answer from the page", lambda: words(signal(now)["size"])); step("Phone messages", phone_)
+    say("Everything is ready." if all(ok) else "Not ready yet. Fix the lines that say STOP, then check again."); return all(ok)
 
 def order_test(ex, say_ok=None):
     """Smallest long, close, smallest short, close. Each step is read back from the account."""
-    ex.ready(); k = ex.contract(); before = ex.equity()
+    ex.ready(); k = ex.contract(); before = ex.equity(); b, a = ex.quote()
     if ex.position(): raise Halt("the account already holds a trade, so the test did not start")
     st = dict(day="test", holds=0.0, goal=0.0, pending=True)
-    for g, n in ((k["least"], "long"), (0.0, "closed"), (-k["least"], "short"), (0.0, "closed")):
+    n = max(k["least"], math.ceil(TEST / (b * k["size"]) / k["step"]) * k["step"])                # MEXC also has a smallest order in dollars
+    for g, n in ((n, "long"), (0.0, "closed"), (-n, "short"), (0.0, "closed")):
         st.update(goal=g, pending=True); settle(ex, st, lambda: write("order_test.json", st), k)
         if abs(ex.position() - g) > 1e-9: raise Halt(f"the test stopped at \"{n}\". Look at the account in MEXC's app")
         say(f"  {n}: right")
@@ -373,11 +432,11 @@ def main(a):
     elif a == "quiet": phone("", "/still-running", "DELETE")            # stopped on purpose, so no warning that it went silent
     elif a == "test":
         ex, name, _ = account()
-        if ex.real and input("This sends REAL orders of about $5 each and costs a few cents. Type TEST to go on: ").strip() != "TEST": return
+        if ex.real and input("This sends four REAL orders of about $10 or less each, and costs a few cents. Type TEST to go on: ").strip() != "TEST": return False
         p = lock()
         try:
             if (read(name) or {}).get("holds"): raise Halt("the bot is in a trade. Run the test when it is in cash")
-            cost = order_test(ex); say(f"The {'account' if ex.real else 'pretend account'} works. All four orders were filled and read back. The test cost ${max(cost, 0):.3f}.")
+            cost = order_test(ex); say(f"The {'account' if ex.real else 'pretend account'} works. All four orders were filled and read back. The test cost ${max(cost, 0):.3f}."); return True
         finally: os.remove(p)
     elif a == "resume":
         ex, name, _ = account(); st = read(name, {}); have = ex.position()
@@ -393,7 +452,7 @@ def main(a):
         except OSError: pass
         say("Saved in keys.json on this computer. Never share that file.")
     elif a == "check":
-        ex = Real(*keys()); ex.ready(); k = ex.contract(); b, q = ex.quote(); s = signal(datetime.now(timezone.utc)); e = ex.equity(); say(f"The keys work. Futures account ${e:,.2f}, position {ex.position():g} contracts, Bitcoin ${b:,.1f}. The page says {words(s['size'])}, which is {goal(s['size'], e, b, k):g} contracts. Nothing was traded.")
+        checklist()
     elif a == "status":
         ex, name, _ = account(); st = read(name, {}); say(f"{'REAL' if ex.real else 'Pretend'} account ${ex.equity():,.2f}. Position {ex.position():g} contracts. {('Stopped: ' + st['halted']) if st.get('halted') else ''}")
     elif a == "close":
