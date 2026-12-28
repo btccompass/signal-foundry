@@ -112,6 +112,13 @@ class Real(Market):
     def order(s, side, vol, price, tag):
         x = dict(symbol=SYMBOL, price=price, vol=int(vol) if vol == int(vol) else vol, leverage=LEVERAGE, side=side, type=3, openType=2, positionMode=1, externalOid=tag)
         return s.private("POST", "order/create", x)
+    def fate(s, tag):
+        """How many contracts of an order were filled. None while that is not known, or if MEXC has never heard of it."""
+        try: d = s.private("GET", f"order/external/{SYMBOL}/{tag}")
+        except Refused as e:
+            if str(e).startswith("2040") or "not exist" in str(e).lower(): return None
+            raise Stop(f"MEXC would not say what became of the last order ({e})")
+        return float(d["dealVol"]) if d and int(d["state"]) in (3, 4, 5) else None
     wait = 2.0
 
 class Pretend(Market):
@@ -133,7 +140,8 @@ class Pretend(Market):
     def position(s): return s.a["vol"]
     def order(s, side, vol, price, tag):
         bid, ask = s.quote(); k = s.contract()["size"]; px = ask if side in (1, 2) else bid; a = s.a; n = vol if side in (1, 2) else -vol
-        a["cash"] += a["vol"] * k * (px - a["price"]) - vol * k * px * FEE; a["fees"] += vol * k * px * FEE; a["vol"] = round(a["vol"] + n, 8); a["price"] = px; s.save(); return {"orderId": "pretend"}
+        a["cash"] += a["vol"] * k * (px - a["price"]) - vol * k * px * FEE; a["fees"] += vol * k * px * FEE; a["vol"] = round(a["vol"] + n, 8); a["price"] = px; a["last"] = [tag, vol]; s.save(); return {"orderId": "pretend"}
+    def fate(s, tag): x = s.a.get("last"); return float(x[1]) if x and x[0] == tag else 0.0
 
 # ---------- what the page says ----------
 def signal(now, get=None):
@@ -161,32 +169,39 @@ def record(st, ex, what, vol, price):
         if new: w.writerow(["time_utc", "what", "contracts", "limit_price", "answer_for"])
         w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", what, vol, price, st["day"]])
 
-def landed(ex, before):
-    """Waits until the account shows the order, and shows the same thing twice. A second order is never sent on top of one that cannot be seen yet."""
-    last = None
+GONE = 120                              # seconds after which an order MEXC has never heard of cannot still be on its way
+def resolve(ex, st, save):
+    """Finds out what became of the last order, and waits until the account shows it. Nothing new is sent before that, even after a crash."""
+    o = st.get("last")
+    if not o: return
     for _ in range(12):
-        time.sleep(ex.wait); now = ex.position()
-        if now != before and now == last: return
-        last = now
-    raise Stop("the account does not show the order yet. Nothing more is sent now, and the next check looks again")
+        f = ex.fate(o["tag"])
+        if f is None and time.time() - o["time"] >= GONE: f = 0.0
+        if f is not None:
+            want = o["before"] + o["way"] * f; have = ex.position()
+            if abs(have - want) < 1e-6: st.update(last=None, holds=have); save(); return
+            if time.time() - o["time"] > 1800: raise Halt(f"the last order should have left {want:g} contracts, but the account holds {have:g}")
+        time.sleep(ex.wait)
+    raise Stop("the last order is not settled in the account yet. Nothing more is sent now, and the next check looks again")
 
 def settle(ex, st, save, k):
     """Sends orders until the account holds the goal. It always looks at what the account really holds first, so a lost answer or a crash cannot double a trade."""
     for i in range(6):
-        have, want = ex.position(), st["goal"]; st["holds"] = have; save()
+        resolve(ex, st, save); have, want = ex.position(), st["goal"]; st["holds"] = have; save()
         gap = want - have
         if abs(gap) < k["least"] - 1e-9 or have * want > 0 and abs(gap) <= abs(want) * .01: st["pending"] = False; save(); return True
         bid, ask = ex.quote(); closing = have != 0 and (have * want <= 0 or abs(want) < abs(have))
         vol = abs(have) if closing and have * want <= 0 else abs(gap); up = have < 0 if closing else want > 0
         side = (2 if have < 0 else 4) if closing else (1 if want > 0 else 3)
-        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; st["sent"] = st.get("sent", 0) + 1; save()
+        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = f"sf3x-{int(time.time())}-{secrets.token_hex(4)}"; st["last"] = dict(tag=tag, before=have, way=1 if side in (1, 2) else -1, time=time.time()); save()
         what = {1: "Buy", 2: "Close short", 3: "Short", 4: "Sell"}[side]
-        try: ex.order(side, vol, price, f"sf3x-{st['sent']}-{int(time.time())}"); say(f"{what} {vol * k['size']:.4f} BTC at about ${ask if up else bid:,.0f}{'' if ex.real else ' (pretend)'}"); record(st, ex, what, vol, price)
+        try: ex.order(side, vol, price, tag); say(f"{what} {vol * k['size']:.4f} BTC at about ${ask if up else bid:,.0f}{'' if ex.real else ' (pretend)'}"); record(st, ex, what, vol, price)
         except Stop as e: say(f"No clear answer to the order, so checking the account: {e}")
         except Refused as e:
+            st["last"] = None; save()
             if closing: raise Halt(f"MEXC refused to close the trade ({e}). Close it by hand in the app")
             raise Stop(f"MEXC refused the order ({e})")
-        landed(ex, have)
+    resolve(ex, st, save); st["holds"] = ex.position(); save()
     raise Stop("the order is only partly done. The next check goes on")
 
 def check(ex, st, now, save, start=None, get=None):
@@ -310,7 +325,7 @@ def main(a):
     elif a == "resume":
         ex, name, _ = account(); st = read(name, {}); have = ex.position()
         if have: say(f"The account still holds {have:g} contracts. Close that trade first (python mexc_bot.py close, or in the app), then resume."); return
-        if st: st.update(halted=None, told=None, size=0.0, holds=0.0, goal=0.0, pending=False, joined=False, day=None); st.pop("skip", None); write(name, st)
+        if st: st.update(halted=None, told=None, last=None, size=0.0, holds=0.0, goal=0.0, pending=False, joined=False, day=None); st.pop("skip", None); write(name, st)
         if os.path.exists(path("STOP")): os.remove(path("STOP"))
         say("Ready again. It waits for the next new trade.")
     elif a == "keys":

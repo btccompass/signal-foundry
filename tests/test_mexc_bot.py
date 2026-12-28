@@ -9,7 +9,7 @@ KEY, SECRET = "mx0test", "s3cret"
 
 class Fake:
     """One futures account in hedge mode, cross margin."""
-    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None
+    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None; s.book = {}
     def equity(s): return s.cash + 1e-4 * (s.pos[1] * (s.price - s.avg[1]) - s.pos[2] * (s.price - s.avg[2]))
     def shown(s):
         """A slow exchange goes on showing the old position for a while."""
@@ -26,7 +26,7 @@ class Fake:
         else:
             if (s.pos[w] + v) * 1e-4 * px / o["leverage"] > s.equity(): return dict(success=False, code=2005, message="balance insufficient")
             s.avg[w] = (s.avg[w] * s.pos[w] + px * v) / (s.pos[w] + v); s.pos[w] += v
-        s.cash -= 1e-4 * v * px * .0008; return dict(success=True, code=0, data=dict(orderId="1", ts=1))
+        s.cash -= 1e-4 * v * px * .0008; s.book[o["externalOid"]] = v; assert len(o["externalOid"]) <= 32; return dict(success=True, code=0, data=dict(orderId="1", ts=1))
 
 class H(BaseHTTPRequestHandler):
     f = None
@@ -49,9 +49,12 @@ class H(BaseHTTPRequestHandler):
         if p == "order/list/open_orders": return ok(f.open)
         if p == "account/assets": return ok([dict(currency="BTC", equity=9), dict(currency="USDT", equity=f.equity())])
         if p == "position/open_positions": return ok([dict(symbol="BTC_USDT", positionType=w, openType=f.opentype, state=1, holdVol=v) for w, v in f.shown().items() if v] + f.other)
+        if p.startswith("order/external/BTC_USDT/"):
+            v = f.book.get(p.split("/")[-1]); return ok(dict(state=3, dealVol=v)) if v is not None else s.out(dict(success=False, code=2040, message="order not exist"))
         if p == "order/create":
             r = f.order(json.loads(body))
             if f.lose: f.lose -= 1; return s.out({}, 504)
+            if r.get("success") is False: f.book.pop(json.loads(body)["externalOid"], None)
             return s.out(r)
         s.out({}, 404)
 
@@ -131,11 +134,15 @@ class T(unittest.TestCase):
     def test_a_slow_exchange_never_gets_the_order_twice(s):
         s.go(0); s.f.lag = 5; s.go(2); s.assertEqual(len(s.f.orders), 1); s.assertAlmostEqual(s.net(), 400, delta=2); s.go(-2); s.assertEqual(len(s.f.orders), 3); s.go(0); s.f.lag = 40; n = len(s.f.orders)
         with s.assertRaises(B.Stop): s.go(2)
+        s.assertEqual(len(s.f.orders), n + 1)
+        with s.assertRaises(B.Stop): s.go(2)
         s.assertEqual(len(s.f.orders), n + 1); s.f.old = None; s.f.lag = 0; s.go(2); s.assertEqual(len(s.f.orders), n + 1); s.assertAlmostEqual(s.net() * 5 / s.f.equity(), 2, delta=.03)
     def test_an_order_that_never_fills_is_not_repeated_at_once(s):
         s.go(0); keep = s.ex.order; sent = []; s.ex.order = lambda *a: sent.append(a)
         with s.assertRaises(B.Stop): s.go(2)
-        s.assertEqual(len(sent), 1); s.ex.order = keep; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2)
+        s.assertEqual(len(sent), 1); s.ex.order = keep
+        with s.assertRaises(B.Stop): s.go(2)
+        s.assertEqual(s.f.orders, []); s.st["last"]["time"] -= B.GONE; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2)
     def test_a_wrong_clock_is_corrected(s):
         s.f.skew = 9e5; s.go(0); s.go(1); s.assertGreater(s.net(), 0)
     def test_the_small_order_test(s):
