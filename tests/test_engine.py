@@ -299,6 +299,17 @@ class MainPlan(unittest.TestCase):
             stay = (s > 0) & (s.shift() > 0); self.assertTrue((t[stay] <= t.shift()[stay] + 1e-12).all())                       # a long is never added to
             for day in ("2020-11-20", "2022-05-10", "2024-03-05", "2026-11-12", "2026-12-20"): self.assertEqual(swing.tuned(d.loc[:day], self.full.loc[:day], times).iloc[-1], t[day], day)      # no day uses the future
         self.assertTrue((swing.tuned(d, self.full, 1.5).abs() >= swing.tuned(d, self.full).abs() - 1e-12).all())
+    def test_the_bigger_sizes(self):
+        d = self.d.loc[swing.START:]; s = d["size"]; o = swing.sizes_page(d); one = swing.trades(d, swing.account(d.close, s))
+        self.assertEqual([r["times"] for r in o["rows"]], [1, 1.5, 2, 3])
+        for r in o["rows"]:
+            self.assertFalse(r["gone"]); self.assertGreater(r["left"], 0)
+            if r["times"] == 1: continue
+            b = swing.bigger(d, r["times"], r["most"]); self.assertTrue((np.sign(b) == np.sign(s)).all()); self.assertLessEqual(b.abs().max(), r["most"]); self.assertEqual(len(r["trades"]), len(one)); self.assertEqual(len(r["size"]), len(d))      # same entries and exits
+            stay = (s > 0) & (s.shift() > 0); self.assertTrue((b[stay] <= b.shift()[stay] + 1e-12).all())
+            for day in ("2020-11-20", "2022-05-10", "2024-03-05", "2026-11-12"): self.assertEqual(swing.bigger(d.loc[:day], r["times"], r["most"]).iloc[-1], b[day], day)
+        self.assertTrue(all(a["growth"] < b["growth"] for a, b in zip(o["rows"], o["rows"][1:])))
+
     def test_a_funding_outage_cannot_trap_a_trade(self):
         L = LiveTest(); st, *_ = L.go(None); st, *_ = L.go(st, day="2027-01-02", main=-1.0); self.assertLess(st["accounts"]["main"]["fut"]["btc"], 0)
         def down(a, b): raise RuntimeError("down")

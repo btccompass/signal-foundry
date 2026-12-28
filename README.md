@@ -9,6 +9,8 @@ The money checks (broad dollar, central bank money, financial conditions, 2-year
 
 **The tuned plan, also on test:** the main plan with the bounce buy, where a long is cut when volatility rises but never added to. A second version makes every main plan trade 1.5 times bigger, up to 200%.
 
+**Bigger sizes, an option shown beside the main plan:** the same entries and exits at 1.5, 2 and 3 times the size, up to 200%, 400% and 400%. A long is only ever cut. The worst falls and the distance to liquidation were tested once with daily highs and lows, to 27 December 2026 (`SIZES` in `engine/swing.py`). They change no signal and have no live account.
+
 **When it acts:** the day closes at midnight UTC. A scheduled run that starts from 23:15 UTC waits for the close, so cash answers are final minutes later. A long or short also needs the day's 17 indicators, which arrive about an hour after the close. If they do not come, it goes on without them from 12:00 UTC. GitHub starts scheduled runs late, so two are asked for every hour.
 
 **The cycle plan** (the main plan until 28 December 2026): buy when 10 or more indicators say cheap, hold or keep buying monthly through weak patches, sell half when the market runs very hot and then breaks its 50-day average (bought back when daily RSI is oversold), sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029). After the sell, once a cycle, it shorts with a quarter of the cash when price closes below its 100-day average, and closes the short when it buys again.

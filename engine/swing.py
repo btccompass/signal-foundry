@@ -136,6 +136,32 @@ def tuned(d, full, times=1.0):
         out[i] = k
     return pd.Series(out, d.index)
 
+# ---------- bigger sizes: an option shown on the Today page, not part of the main plan ----------
+# times: how much bigger, most: the limit. The rest was tested once with every day's highest and lowest price, 1 January 2013 to 27 December 2026:
+# worst fall % since 2019 and since 2013, and the move % that was still left before liquidation on the closest day, with that day.
+SIZES = [dict(times=1, most=2.0, fall_2019=25, fall_2013=41, left=45, day="2013-01-04"), dict(times=1.5, most=2.0, fall_2019=30, fall_2013=45, left=42, day="2025-10-10"),
+         dict(times=2, most=4.0, fall_2019=37, fall_2013=54, left=23, day="2018-11-12"), dict(times=3, most=4.0, fall_2019=51, fall_2013=69, left=17, day="2017-01-05")]
+SIZES_TESTED = "2026-12-27"
+def bigger(d, times, most):
+    """The main plan's own entries and exits, with every trade `times` bigger, up to `most`. A long is only ever cut, never added to: at 3 times
+    bigger the main plan's own resizing would have been liquidated in 2013, and this did not."""
+    s, v = d["size"].values, d.vol.values; out = np.zeros(len(d)); k = 0.0
+    for i in range(len(d)):
+        side = int(np.sign(s[i])); was = int(np.sign(k)); want = side * min(float(np.clip(RISK / v[i], MIN_SIZE, MAX_SIZE)) * times, most) if side else 0.0
+        if side != was or (want < k * (1 - RESIZE) if side > 0 else abs(want - k) > RESIZE * abs(k)): k = want
+        out[i] = k
+    return pd.Series(out, d.index)
+
+def sizes_page(d):
+    """`d` starts at START, like the account the page shows for the main plan."""
+    out = []; per = float(np.clip(RISK / d.vol.iloc[-1], MIN_SIZE, MAX_SIZE))
+    for q in SIZES:
+        own = q["times"] == 1; s = d["size"] if own else bigger(d, q["times"], q["most"]); e = account(d.close, s); y = e.groupby(e.index.year).last(); st = stats(e, pd.Timestamp("2018-12-31"))
+        o = dict(q, growth=st["per_year_pct"], fall_2019=max(q["fall_2019"], st["worst_fall_pct"]), now=round(abs(float(s.iloc[-1])), 3), next=round(min(per * q["times"], q["most"]), 2), gone=bool(e.iloc[-1] <= 0))
+        if not own: o.update(size=[int(round(abs(v) * 100)) for v in s], years={str(a): round((float(y[a] / y[a - 1]) - 1) * 100) for a in y.index if a >= 2013}, trades=[[t["pot_pct"], t["size"], t["last_size"]] for t in trades(d.assign(size=s), e)])
+        out.append(o)
+    return dict(tested=SIZES_TESTED, rows=out)
+
 def tuned_page(d, full):
     p = d.close.loc[START:]; q = {"main": d["size"], "tuned": tuned(d, full), "tuned15": tuned(d, full, 1.5)}; e = {k: account(p, s.loc[START:]) for k, s in q.items()}; yr = {k: v.groupby(v.index.year).last() for k, v in e.items()}
     return dict(size=round(float(q["tuned"].iloc[-1]), 3), size15=round(float(q["tuned15"].iloc[-1]), 3), results=[dict(year=y, **{k: stats(v, pd.Timestamp(y - 1, 12, 31)) for k, v in e.items()}) for y in (2013, 2019, 2023)],
@@ -212,7 +238,7 @@ def build(metrics, pl, now, cycle=None):
         money=dict(week=str(wk.date()), helps=helps, known=kn, checks=checks, next=ahead, since=str(d.index[(d.helps != d.helps.shift()).values][-1].date())),
         cycle_blocks=dict(shorts=letter == "B", longs=letter in ("T", "D")), changed=bool(int(prev.side) != side or abs(float(prev["size"]) - size) > 1e-9),
         trades=T, results=cmp_, years=years, record=dict(count=len(w5), won=sum(q > 0 for q in w5), average_win=round(float(np.mean([q for q in w5 if q > 0]))), average_loss=round(float(np.mean([q for q in w5 if q <= 0])), 1), worst=min(w5), worst_year=round(float((e / e.shift(365) - 1).loc["2020":].min() * 100)), a_year=round(len(w5) / ((t - pd.Timestamp("2019-01-01")).days / 365.25)), without_best_two=without_best(e, [q for q in done if q["start"] >= "2019"], 2)),
-        bounce=bounce_page(whole, full), tuned=tuned_page(whole, full), leverage=[dict(key=k, **{f"y{y}": stats(account(d.close, s), pd.Timestamp(y - 1, 12, 31)) for y in (2019, 2023)}) for k, s in (("full", d["size"]), ("cap", d["size"].clip(-1, 1)), ("long", d["size"].clip(0, 1)))],
+        sizes=sizes_page(d), bounce=bounce_page(whole, full), tuned=tuned_page(whole, full), leverage=[dict(key=k, **{f"y{y}": stats(account(d.close, s), pd.Timestamp(y - 1, 12, 31)) for y in (2019, 2023)}) for k, s in (("full", d["size"]), ("cap", d["size"].clip(-1, 1)), ("long", d["size"].clip(0, 1)))],
         weak=[dict(name=n, main=a, cycle=b, hold=h) for n, a, b, h in WEAK], live_start=LIVE_START,
         chart=dict(start=str(d.index[0].date()), side="".join("LSC"[0 if s > 0 else 1 if s < 0 else 2] for s in d.side), money="".join(str(int(v)) for v in d.helps), size=[int(round(abs(v) * 100)) for v in d["size"]]))
 
