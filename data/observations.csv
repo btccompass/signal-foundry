@@ -258,3 +258,6 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-28 19:23 UTC,2026-12-28,net_liquidity,5824.43,5824.43,$bn,flat,24,ok,"FRED, computed here",Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets.
 2026-12-28 19:28 UTC,2026-12-28,open_interest,34307.0839,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-28 19:28 UTC,2026-12-28,dvol,61.9,62.51,,down,96,ok,Deribit,Price swings that options traders expect.
+2026-12-28 20:16 UTC,2026-12-28,open_interest,34165.143,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-28 20:16 UTC,2026-12-28,dvol,61.7,62.51,,down,95,ok,Deribit,Price swings that options traders expect.
+2026-12-28 20:16 UTC,2026-12-28,stablecoins,279.0929,279.0805,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
