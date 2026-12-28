@@ -309,6 +309,7 @@ class MainPlan(unittest.TestCase):
     def test_the_page_data_adds_up(self):
         t = tempfile.mkdtemp(); shutil.copytree(f"{ROOT}/data", f"{t}/data"); keep = swing.ROOT; swing.ROOT = t
         try:
+            if os.path.exists(f"{t}/data/main_log.csv"): os.remove(f"{t}/data/main_log.csv")
             P = json.load(open(f"{ROOT}/data/plan.json")); o = swing.build({}, P, pd.Timestamp(P["as_of"]) + pd.Timedelta(days=1, hours=1)); e = 1.0
             for x in o["trades"]: e *= 1 + x["pot_pct"] / 100
             d = swing.signal(self.full.loc[self.start:P["as_of"]], self.full, P["chart"]["plan"], swing.weeks()).loc[swing.START:]; self.assertAlmostEqual(e / swing.account(d.close, d["size"]).iloc[-1], 1, delta=.03)      # the trades multiply up to the curve
