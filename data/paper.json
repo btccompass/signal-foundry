@@ -36,21 +36,21 @@
    "fees": 9.990009990009993
   }
  },
- "done": "2026-12-26",
- "runs": 7,
+ "done": "2026-12-27",
+ "runs": 8,
  "held_back": 0,
- "days": 1,
+ "days": 2,
  "missed_days": 0,
- "streak": 1,
+ "streak": 2,
  "values": {
-  "spot": 9794.49,
-  "plan": 9794.49,
-  "extra": 9794.49,
-  "hold": 9794.49
+  "spot": 9765.32,
+  "plan": 9765.32,
+  "extra": 9765.32,
+  "hold": 9765.32
  },
- "price": 49180.05,
- "priced": "2026-12-27 23:47 UTC",
- "updated": "2026-12-27 23:47 UTC",
+ "price": 49033.57,
+ "priced": "2026-12-28 01:29 UTC",
+ "updated": "2026-12-28 01:29 UTC",
  "problems": [],
  "holds": {
   "own": true,
@@ -122,6 +122,19 @@
    "short": 0,
    "extra_on": 0,
    "written": "2026-12-27 18:48 UTC"
+  },
+  {
+   "date": "2026-12-27",
+   "price": 49033.57,
+   "spot": 9765.32,
+   "plan": 9765.32,
+   "extra": 9765.32,
+   "hold": 9765.32,
+   "owns": 1,
+   "half": 0,
+   "short": 0,
+   "extra_on": 0,
+   "written": "2026-12-28 01:29 UTC"
   }
  ]
 }
