@@ -308,7 +308,8 @@ def once():
         fine()
     except Stop as e: say(f"No trade this time: {e}."); trouble(e)
     except Refused as e: say(f"MEXC said no: {e}."); trouble(f"MEXC said no ({e})")
-    except Halt as e:
+    except Exception as e:                                 # anything unforeseen: nothing more is done now, and the next check starts afresh
+        if not isinstance(e, Halt): say(f"Something unexpected: {type(e).__name__}: {str(e)[:120]}."); trouble(f"something unexpected ({type(e).__name__})"); return
         if name and st and not st.get("halted") and "refused the connection" not in str(e): st["halted"] = str(e); write(name, st)
         if not st.get("halted"): a = read("alive.json", {}); news = time.time() - a.get("asked", 0) >= 86400; write("alive.json", {**a, "asked": time.time() if news else a["asked"]})
         else: news = not st.get("told"); st["told"] = True
@@ -361,6 +362,7 @@ def order_test(ex, say_ok=None):
 
 def main(a):
     if a == "loop":
+        import signal as signals; signals.signal(signals.SIGTERM, lambda *_: sys.exit(0))      # a server that stops it lets it tidy up first
         awake(); say("Running. Leave this window open. Press Ctrl+C to stop.")
         last = 0
         try:
@@ -368,6 +370,7 @@ def main(a):
         except KeyboardInterrupt:
             phone("", "/still-running", "DELETE"); say("Stopped by you. Nothing watches the trade until it is started again.")
     elif a == "setup": setup()
+    elif a == "quiet": phone("", "/still-running", "DELETE")            # stopped on purpose, so no warning that it went silent
     elif a == "test":
         ex, name, _ = account()
         if ex.real and input("This sends REAL orders of about $5 each and costs a few cents. Type TEST to go on: ").strip() != "TEST": return

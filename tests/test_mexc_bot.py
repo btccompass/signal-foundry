@@ -156,6 +156,8 @@ class T(unittest.TestCase):
         try:
             B.fine(z); B.trouble("x", z + 5 * h); s.assertEqual(out, []); B.trouble("x", z + 6 * h); B.trouble("x", z + 7 * h); s.assertEqual(len(out), 1); B.trouble("x", z + 31 * h); s.assertEqual(len(out), 2); B.fine(z + 32 * h); s.assertEqual(out[-1], "Working again."); B.fine(z + 33 * h); B.trouble("x", z + 34 * h); s.assertEqual(len(out), 3)
         finally: B.tell = keep
+    def test_a_surprise_does_not_end_the_bot(s):
+        s.now = datetime.now(timezone.utc); s.sig = lambda: 1 / 0; s.f.cash = 1000.0; s.assertIn("Something unexpected: ZeroDivisionError", s.cli("run")); s.assertFalse(os.path.exists(B.path("LOCK"))); s.sig = s.page(0); s.assertIn("Holding cash", s.cli("run"))
     def test_the_sign_of_life(s):
         got = []
         class N(BaseHTTPRequestHandler):
