@@ -161,6 +161,15 @@ def record(st, ex, what, vol, price):
         if new: w.writerow(["time_utc", "what", "contracts", "limit_price", "answer_for"])
         w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", what, vol, price, st["day"]])
 
+def landed(ex, before):
+    """Waits until the account shows the order, and shows the same thing twice. A second order is never sent on top of one that cannot be seen yet."""
+    last = None
+    for _ in range(12):
+        time.sleep(ex.wait); now = ex.position()
+        if now != before and now == last: return
+        last = now
+    raise Stop("the account does not show the order yet. Nothing more is sent now, and the next check looks again")
+
 def settle(ex, st, save, k):
     """Sends orders until the account holds the goal. It always looks at what the account really holds first, so a lost answer or a crash cannot double a trade."""
     for i in range(6):
@@ -173,11 +182,11 @@ def settle(ex, st, save, k):
         t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; st["sent"] = st.get("sent", 0) + 1; save()
         what = {1: "Buy", 2: "Close short", 3: "Short", 4: "Sell"}[side]
         try: ex.order(side, vol, price, f"sf3x-{st['sent']}-{int(time.time())}"); say(f"{what} {vol * k['size']:.4f} BTC at about ${ask if up else bid:,.0f}{'' if ex.real else ' (pretend)'}"); record(st, ex, what, vol, price)
-        except Stop as e: say(f"No clear answer to the order, so checking the account: {e}"); time.sleep(ex.wait)
+        except Stop as e: say(f"No clear answer to the order, so checking the account: {e}")
         except Refused as e:
             if closing: raise Halt(f"MEXC refused to close the trade ({e}). Close it by hand in the app")
             raise Stop(f"MEXC refused the order ({e})")
-        time.sleep(ex.wait)
+        landed(ex, have)
     raise Stop("the order is only partly done. The next check goes on")
 
 def check(ex, st, now, save, start=None, get=None):

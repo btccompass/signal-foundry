@@ -9,13 +9,17 @@ KEY, SECRET = "mx0test", "s3cret"
 
 class Fake:
     """One futures account in hedge mode, cross margin."""
-    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0
+    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None
     def equity(s): return s.cash + 1e-4 * (s.pos[1] * (s.price - s.avg[1]) - s.pos[2] * (s.price - s.avg[2]))
+    def shown(s):
+        """A slow exchange goes on showing the old position for a while."""
+        if s.old and s.old[1] > 0: s.old[1] -= 1; return s.old[0]
+        return s.pos
     def order(s, o):
         bid, ask = s.price * (1 - s.spread), s.price * (1 + s.spread); side, v = o["side"], o["vol"]; assert o["type"] == 3 and o["openType"] == 2 and o["positionMode"] == 1 and o["symbol"] == "BTC_USDT" and isinstance(v, int) and v > 0, o
         px = ask if side in (1, 2) else bid; assert (o["price"] >= px if side in (1, 2) else o["price"] <= px); assert abs(o["price"] / px - 1) < .0032; assert abs(o["price"] * 10 - round(o["price"] * 10)) < 1e-6
         if s.refuse: return dict(success=False, code=s.refuse, message="refused")
-        v = max(1, int(v * s.fill)); w = {1: 1, 4: 1, 2: 2, 3: 2}[side]; s.orders.append((side, v))
+        s.old = [dict(s.pos), s.lag]; v = max(1, int(v * s.fill)); w = {1: 1, 4: 1, 2: 2, 3: 2}[side]; s.orders.append((side, v))
         if side in (2, 4):
             if v > s.pos[w]: return dict(success=False, code=2009, message="position not enough")
             s.cash += 1e-4 * v * (px - s.avg[w]) * (1 if w == 1 else -1); s.pos[w] -= v
@@ -44,7 +48,7 @@ class H(BaseHTTPRequestHandler):
         if p == "position/position_mode": return ok(f.mode)
         if p == "order/list/open_orders": return ok(f.open)
         if p == "account/assets": return ok([dict(currency="BTC", equity=9), dict(currency="USDT", equity=f.equity())])
-        if p == "position/open_positions": return ok([dict(symbol="BTC_USDT", positionType=w, openType=f.opentype, state=1, holdVol=v) for w, v in f.pos.items() if v] + f.other)
+        if p == "position/open_positions": return ok([dict(symbol="BTC_USDT", positionType=w, openType=f.opentype, state=1, holdVol=v) for w, v in f.shown().items() if v] + f.other)
         if p == "order/create":
             r = f.order(json.loads(body))
             if f.lose: f.lose -= 1; return s.out({}, 504)
@@ -124,6 +128,14 @@ class T(unittest.TestCase):
         B.write("keys.json", dict(key=KEY, secret=SECRET)); s.assertTrue(B.account()[0].real)
     def test_pretend_money_sends_nothing(s):
         s.ex = B.Pretend(1000, s.url); s.go(0); s.go(2); s.assertEqual(s.f.orders, []); s.assertAlmostEqual(s.ex.a["vol"], 400, delta=2); s.f.price = 55000; s.assertAlmostEqual(s.ex.equity(), 1000 + 200 - 1.6, delta=2); s.go(0); s.assertEqual(s.ex.a["vol"], 0)
+    def test_a_slow_exchange_never_gets_the_order_twice(s):
+        s.go(0); s.f.lag = 5; s.go(2); s.assertEqual(len(s.f.orders), 1); s.assertAlmostEqual(s.net(), 400, delta=2); s.go(-2); s.assertEqual(len(s.f.orders), 3); s.go(0); s.f.lag = 40; n = len(s.f.orders)
+        with s.assertRaises(B.Stop): s.go(2)
+        s.assertEqual(len(s.f.orders), n + 1); s.f.old = None; s.f.lag = 0; s.go(2); s.assertEqual(len(s.f.orders), n + 1); s.assertAlmostEqual(s.net() * 5 / s.f.equity(), 2, delta=.03)
+    def test_an_order_that_never_fills_is_not_repeated_at_once(s):
+        s.go(0); keep = s.ex.order; sent = []; s.ex.order = lambda *a: sent.append(a)
+        with s.assertRaises(B.Stop): s.go(2)
+        s.assertEqual(len(sent), 1); s.ex.order = keep; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2)
     def test_a_wrong_clock_is_corrected(s):
         s.f.skew = 9e5; s.go(0); s.go(1); s.assertGreater(s.net(), 0)
     def test_the_small_order_test(s):
