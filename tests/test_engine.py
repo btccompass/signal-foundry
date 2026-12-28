@@ -118,9 +118,9 @@ class Summary(unittest.TestCase):
     def test_two_closes_in_a_row_and_the_price_line(self):
         self.assertEqual([brief.run_of(x) for x in ([1, 0, 1, 1], [1, 0], [])], [2, 0, 0]); self.assertAlmostEqual(brief.model_low("2026-10-30") / 72143, 1, places=3)
         i = pd.date_range("2026-12-01", "2026-12-26"); self.assertEqual(str(brief.weeks(pd.Series(1.0, i)).index[-1].date()), "2026-12-20")
-    def test_an_old_opinion_is_dropped(self):
-        d = validate.load(); pl = json.load(open(f"{ROOT}/data/plan.json")); c = d.close.loc[:"2026-12-26"]; v = dict(as_of="2026-12-25", points=[], method=[], record="")
-        self.assertIsNotNone(brief.build(c, {}, pl, pd.Timestamp("2026-12-27"), None, v)["cowen"]); self.assertIsNone(brief.build(c, {}, pl, pd.Timestamp("2027-02-20"), None, v)["cowen"])
+    def test_the_page_names_no_analyst(self):
+        d = validate.load(); pl = json.load(open(f"{ROOT}/data/plan.json")); b = brief.build(d.close.loc[:"2026-12-26"], {}, pl, pd.Timestamp("2026-12-27")); self.assertNotIn("cowen", b)
+        for x in (json.dumps(b), open(f"{ROOT}/index.html", encoding="utf-8").read()): self.assertNotRegex(x.lower(), "cowen|benjamin")
 
 class LiveTest(unittest.TestCase):
     """The paper accounts: every kind of order, and every way the data can go wrong."""

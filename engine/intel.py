@@ -23,7 +23,7 @@ def price_series(c):
      "sma200": ("200-day average", "$", c.rolling(200).mean(), "The usual line between long uptrends and downtrends."),
      "sma365": ("365-day average", "$", c.rolling(365).mean(), "CryptoQuant's dividing line between bull and bear markets."),
      "sma200w": ("200-week average", "$", c.rolling(1400).mean(), "A long-run floor that has broken before, in 2022 and now."),
-     "support_band": ("Weekly support band, upper edge", "$", pd.concat([full.rolling(20).mean(), full.ewm(span=21, adjust=False).mean()], axis=1).max(axis=1), "Cowen's band: support in bull markets, resistance in bear markets."),
+     "support_band": ("Weekly support band, upper edge", "$", pd.concat([full.rolling(20).mean(), full.ewm(span=21, adjust=False).mean()], axis=1).max(axis=1), "Support in bull markets, resistance in bear markets."),
      "rsi_d": ("RSI, 14-day", "", rsi(c), "Momentum. Oversold can stay oversold in a downtrend."), "rsi_w": ("RSI, 14-week", "", rsi(wk), "Slower momentum, fewer false alarms."),
      "drawdown": ("Below the all-time high close", "%", (c / c.cummax() - 1) * 100, "Past cycle lows were 77% to 93% down on daily closes."),
      "vol30": ("Realised volatility, 30-day", "%", c.pct_change().rolling(30).std() * 365 ** .5 * 100, "How violent the market is now.")}

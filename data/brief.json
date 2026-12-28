@@ -75,7 +75,7 @@
      "name": "What markets expect of the Fed",
      "now": "Rises expected",
      "side": "mixed",
-     "text": "The 2-year yield is 4.85% and the Fed's rate is 4.14%. The next Fed decision is on 27 January 2027. Cowen thinks Bitcoin tops when most people expect cuts, and bottoms when most expect rises."
+     "text": "The 2-year yield is 4.85% and the Fed's rate is 4.14%. The next Fed decision is on 27 January 2027."
     }
    ]
   },
@@ -153,7 +153,7 @@
      "name": "Long-run growth line",
      "now": "$75,983",
      "side": "good",
-     "text": "The lowest line of Cowen's price model. The price is 35% below it. It can stay under it for months, so it is not a floor."
+     "text": "The lowest line of a long-run price model. The price is 35% below it. It can stay under it for months, so it is not a floor."
     }
    ]
   },
@@ -313,26 +313,5 @@
    "dominance": "mixed"
   },
   "votes": 10
- },
- "cowen": {
-  "as_of": "2026-12-25",
-  "points": [
-   "The four-year cycle is still working. Past lows came between 21 November and 14 January, so the bottom is forming now. He does not claim to know the day.",
-   "The fall of about 67% is inside the range he expected. He no longer insists on a lower low.",
-   "What could still push it lower is stocks. If the S&P 500 fell to its 200-week average, he sees Bitcoin at $30,000 to $40,000.",
-   "Selling in December of a year like this has usually been a mistake.",
-   "For 2027 he expects little strength until spring, a high around June or July, then a weak August and September.",
-   "Bitcoin first. Other coins keep losing against it until money gets loose again."
-  ],
-  "method": [
-   "Time first, price second. Compare this year with the same year of past cycles.",
-   "Look at money before charts: the dollar, interest rates and central banks.",
-   "Trust weekly closes, not daily moves. Wait for two in a row.",
-   "Buy in parts, and buy more as the risk falls. Nobody picks the exact day.",
-   "Do not borrow. You can be right and still be wiped out.",
-   "Each cycle gains less than the last, so doubt big price targets.",
-   "Name the price that proves you wrong before you start, and say so when it happens."
-  ],
-  "record": "He has been good at timing and bear markets, and poor at top prices and at how far rallies run."
  }
 }

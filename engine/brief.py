@@ -1,6 +1,6 @@
 """The daily summary: where we are, the conditions, what we are looking for, where we think it is going.
 
-It asks seven questions in the order Benjamin Cowen works through them: time, money, stocks and the economy, weekly trend,
+It asks seven questions in this order: time, money, stocks and the economy, weekly trend,
 value, crowd, altcoins. It informs only. The plans in swing.py and plan.py decide, and nothing here changes a signal. Its money checks are the main plan's.
 Every sentence is built from today's numbers. The tests behind the odds are in the project's strategy review (27 December 2026).
 """
@@ -11,7 +11,7 @@ from .collect import ROOT
 # Bitcoin 91 days later by how many of the main plan's four money checks help, daily readings since 2019: (middle result %, share of times up %)
 ODDS = {0: (-13, 20), 1: (2, 53), 2: (2, 53), 3: (26, 75), 4: (26, 75)}
 FED = ["2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17", "2028-01-26"]      # decision days, Fed release of 12 November 2026
-MODEL = (2.837, 2.578, -.0241); MODEL_UNTIL = "2028-12-31"      # lowest line of Cowen's May 2026 price model; it breaks down after 2028
+MODEL = (2.837, 2.578, -.0241); MODEL_UNTIL = "2028-12-31"      # lowest line of a published May 2026 price model; it breaks down after 2028
 GOOD, MID, BAD = "good", "mixed", "bad"
 usd = lambda v: f"${v:,.0f}"
 day = lambda t: f"{pd.Timestamp(t).day} {pd.Timestamp(t):%B %Y}"
@@ -67,7 +67,7 @@ def say_main(x):
     if x["side"]: return f"{'Long' if x['side'] > 0 else 'Short'}, with a size of {abs(x['size']) * 100:.0f}% of the money."
     return "Stay in cash."
 
-def build(price, metrics, pl, now, old=None, view=None, main=None):
+def build(price, metrics, pl, now, old=None, main=None):
     c = price.dropna(); t, p = c.index[-1], float(c.iloc[-1]); fresh = lambda k, n: k in metrics and len(metrics[k]) and (now.normalize() - metrics[k].index[-1]).days <= n
     m = {k: v.dropna() for k, v in metrics.items() if fresh(k, 90 if k in ("unemployment", "boj") else 21)}
     Q = []; missing = []
@@ -108,7 +108,7 @@ def build(price, metrics, pl, now, old=None, view=None, main=None):
     group = None if n is None else 0 if n == 0 else 1 if n <= 2 else 2
     if "us2y" in m and "fed_funds" in m:
         d = m["us2y"].iloc[-1] - m["fed_funds"].iloc[-1]; w = "Rises expected" if d > .25 else "Cuts expected" if d < -.25 else "Little change expected"; nf = next((x for x in FED if x >= str(now.date())), None)
-        add("rates", "What markets expect of the Fed", w, MID, f"The 2-year yield is {m['us2y'].iloc[-1]:.2f}% and the Fed's rate is {m['fed_funds'].iloc[-1]:.2f}%." + (f" The next Fed decision is on {day(nf)}." if nf else "") + " Cowen thinks Bitcoin tops when most people expect cuts, and bottoms when most expect rises.")
+        add("rates", "What markets expect of the Fed", w, MID, f"The 2-year yield is {m['us2y'].iloc[-1]:.2f}% and the Fed's rate is {m['fed_funds'].iloc[-1]:.2f}%." + (f" The next Fed decision is on {day(nf)}." if nf else "") + "")
 
     # 3. stocks and economy
     ask("Are stocks and the economy holding up?"); st200w = None
@@ -133,7 +133,7 @@ def build(price, metrics, pl, now, old=None, view=None, main=None):
     v, r = comp["buy_votes"], comp["sell_votes"]; add("votes", "Our 17 indicators", f"{v} say cheap", GOOD if v >= 10 else BAD if r >= 5 else MID, f"{r} say expensive. The cycle plan buys at {comp['buy_needed']} or more cheap.")
     if mv is not None: add("mvrv", "Price against what holders paid", f"{mv:.2f} times", GOOD if mv < 1.2 else BAD if mv > 2.5 else MID, "Under 1 means the average holder is losing money. Past lows formed there, though price often fell further first." if mv < 1.2 else "Over 2.5 has been near past tops." if mv > 2.5 else "Between cheap and expensive.")
     else: missing.append("what holders paid")
-    if str(t.date()) <= MODEL_UNTIL: q = model_low(t); add("model", "Long-run growth line", usd(q), GOOD if p < q else MID, f"The lowest line of Cowen's price model. The price is {abs(p / q - 1) * 100:.0f}% {'below' if p < q else 'above'} it. It can stay {'under it' if p < q else 'near it'} for months, so it is not a floor.")
+    if str(t.date()) <= MODEL_UNTIL: q = model_low(t); add("model", "Long-run growth line", usd(q), GOOD if p < q else MID, f"The lowest line of a long-run price model. The price is {abs(p / q - 1) * 100:.0f}% {'below' if p < q else 'above'} it. It can stay {'under it' if p < q else 'near it'} for months, so it is not a floor.")
 
     # 6. crowd
     ask("What is the crowd doing?")
@@ -221,12 +221,11 @@ def build(price, metrics, pl, now, old=None, view=None, main=None):
         if prev["votes"] != v: changed.append(f"{v} indicators say cheap, against {prev['votes']} the day before.")
     lead = {"bottom": "Bitcoin is cheap and may be near its low, but ", "between": "Bitcoin is neither cheap nor in an uptrend, and ", "up": ("The trend is up, and " if p > d200 else "The trend is up but weakening, and "), "sell": "This is when tops form, and ", "cash": "The cycle plan is out and waiting, and "}[phase] + {0: "money is still tight.", 1: "money is only partly helping.", 2: "money is getting easier.", None: "the money checks could not be read."}[group]
     if phase == "bottom" and group == 2: lead = "Bitcoin is cheap, and money is getting easier. This is the best mix for a low."
-    if view and (now.normalize() - pd.Timestamp(view["as_of"])).days > 45: view = None      # an old opinion is not shown as a current one
     return dict(updated=now.strftime("%Y-%m-%d %H:%M UTC"), as_of=today, lead=lead, phase=phase, money=n, where=where, conditions=cond, counts=dict(good=len(good), bad=len(bad), mixed=len(F) - len(good) - len(bad)), questions=Q,
-        looking=look, dates=dates, going=go, wrong=wrong, changed=changed, missing=missing, sides=sides, votes=v, before=prev, cowen=view)
+        looking=look, dates=dates, going=go, wrong=wrong, changed=changed, missing=missing, sides=sides, votes=v, before=prev)
 
 def write(price, metrics, pl, now, main=None):
-    p = f"{ROOT}/data/brief.json"; old = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None; q = f"{ROOT}/research/cowen_view.json"
-    b = build(price, metrics, pl, now, old, json.load(open(q, encoding="utf-8")) if os.path.exists(q) else None, main)
+    p = f"{ROOT}/data/brief.json"; old = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None
+    b = build(price, metrics, pl, now, old, main)
     with open(p, "w", encoding="utf-8") as f: json.dump(b, f, indent=1, ensure_ascii=False, default=lambda x: x.item())
     return b
