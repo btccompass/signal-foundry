@@ -9,7 +9,7 @@ KEY, SECRET = "mx0test", "s3cret"
 
 class Fake:
     """One futures account in hedge mode, cross margin."""
-    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None; s.book = {}
+    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None; s.book = {}; s.days = [price] * 50; s.gap = False
     def equity(s): return s.cash + 1e-4 * (s.pos[1] * (s.price - s.avg[1]) - s.pos[2] * (s.price - s.avg[2]))
     def shown(s):
         """A slow exchange goes on showing the old position for a while."""
@@ -44,6 +44,10 @@ class H(BaseHTTPRequestHandler):
         if p == "contract/ping": return ok(int(time.time() * 1000 + f.skew))
         if p == "contract/detail": return ok(dict(symbol="BTC_USDT", state=f.state, contractSize=.0001, minVol=1, volUnit=1, priceUnit=.1, apiAllowed=True))
         if p == "contract/ticker": return ok(dict(symbol="BTC_USDT", bid1=round(f.price * (1 - f.spread), 1), ask1=round(f.price * (1 + f.spread) + .1, 1), fairPrice=f.price, lastPrice=f.price))
+        if p == "contract/kline/BTC_USDT":
+            q = parse_qs(u.query); a, z = int(q["start"][0]), int(q["end"][0]); assert q["interval"] == ["Min60"] and (z - a) / 3600 <= 2000; T = list(range(a, z + 3600, 3600)); D = {t: (f.days[(t - a) // 86400] if (t - a) // 86400 < len(f.days) else 1.0) if t % 86400 == 82800 else 7.0 for t in T}
+            if f.gap: D.pop(a + 82800)
+            return ok(dict(time=list(D), close=list(D.values())))
         if p == "contract/funding_rate/history": return ok(dict(resultList=[dict(symbol="BTC_USDT", fundingRate=.0001, settleTime=int(time.time() * 1000) + 1)]))
         if p == "position/position_mode": return ok(f.mode)
         if p == "order/list/open_orders": return ok(f.open)
@@ -117,6 +121,54 @@ class T(unittest.TestCase):
         with s.assertRaises(B.Halt): s.go(0)
     def test_it_does_not_join_a_trade_half_way(s):
         s.go(2); s.go(1.5); s.assertEqual(s.f.orders, []); s.go(0); s.go(1); s.assertGreater(s.net(), 0)
+    def dead(s, hour, get=None):
+        """The page still shows an old answer, or does not answer."""
+        t = s.now.replace(hour=hour); old = s.page(0, as_of="2026-12-01"); B.check(s.ex, s.st, t, lambda: B.write("state.json", s.st), 1000, get or old)
+    def test_the_emergency_exit(s):
+        for size, last in ((2, 40000.0), (-2, 60000.0)):
+            H.f = s.f = Fake(); s.st = {}; s.now = datetime(2027, 1, 5, 1, tzinfo=timezone.utc); s.go(0); s.go(size); n = len(s.f.orders); had = s.net(); s.assertTrue(had)
+            good = 50000 * (1.1 if size > 0 else .9); s.f.days = [50000.0] * 49 + [good]
+            with s.assertRaises(B.Stop): s.dead(7)                                                           # right side of the average: it stays
+            s.f.days[-1] = 50000 * (1 - .004 * (1 if size > 0 else -1))
+            with s.assertRaises(B.Stop): s.dead(7)                                                           # too close to call
+            s.f.days[-1] = last
+            with s.assertRaises(B.Stop): s.dead(5)                                                           # too early in the day
+            s.f.gap = True
+            with s.assertRaises(B.Stop): s.dead(7)                                                           # past prices incomplete
+            s.f.gap = False; s.assertEqual((len(s.f.orders), s.net()), (n, had))
+            def down(): raise B.Halt("MEXC refused the connection (403)")
+            s.dead(7, down); s.assertEqual((s.net(), len(s.f.orders)), (0, n + 1))
+            with s.assertRaises(B.Stop): s.dead(8)
+            s.go(size); s.go(size * .7); s.assertEqual((s.net(), len(s.f.orders)), (0, n + 1))               # the page is back with the old trade: it stays out
+            s.go(0); s.go(size); s.assertTrue(s.net())                                                       # and joins the next one
+    def test_the_emergency_exit_never_opens(s):
+        s.go(0); s.f.days = [50000.0] * 49 + [90000.0]
+        with s.assertRaises(B.Stop): s.dead(9)
+        s.assertEqual(s.f.orders, [])
+    def test_a_crash_inside_the_emergency_exit(s):
+        s.go(0); s.go(2); s.f.days = [50000.0] * 49 + [40000.0]; real = s.ex.order; n = len(s.f.orders)
+        def boom(*a): real(*a); raise KeyboardInterrupt
+        s.ex.order = boom
+        with s.assertRaises(KeyboardInterrupt): s.dead(7)
+        s.ex.order = real; s.st = B.read("state.json"); s.go(2); s.assertEqual((s.net(), len(s.f.orders)), (0, n + 1)); s.assertFalse(s.st["joined"]); s.go(0); s.go(-1); s.assertLess(s.net(), 0)
+    def test_the_phone_is_told_once_a_day(s):
+        out = []; keep = B.tell; B.tell = out.append; h = 3600; z = 1e9
+        try:
+            B.fine(z); B.trouble("x", z + 5 * h); s.assertEqual(out, []); B.trouble("x", z + 6 * h); B.trouble("x", z + 7 * h); s.assertEqual(len(out), 1); B.trouble("x", z + 31 * h); s.assertEqual(len(out), 2); B.fine(z + 32 * h); s.assertEqual(out[-1], "Working again."); B.fine(z + 33 * h); B.trouble("x", z + 34 * h); s.assertEqual(len(out), 3)
+        finally: B.tell = keep
+    def test_the_sign_of_life(s):
+        got = []
+        class N(BaseHTTPRequestHandler):
+            def log_message(s, *a): pass
+            def go(s): got.append((s.command, s.path, s.headers["In"], s.rfile.read(int(s.headers["Content-Length"] or 0)).decode())); s.send_response(200); s.end_headers()
+            do_POST = do_DELETE = go
+        v = ThreadingHTTPServer(("127.0.0.1", 0), N); threading.Thread(target=v.serve_forever, daemon=True).start(); keep = B.PHONE; B.PHONE = f"http://127.0.0.1:{v.server_port}"
+        try:
+            s.assertEqual(B.alive(0), 0); s.assertEqual(got, [])                                             # no phone set up, nothing sent
+            B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "bot-x"}); t = B.alive(0); s.assertGreater(t, 0); s.assertEqual(B.alive(t), t); s.assertEqual(len(got), 1)
+            s.assertEqual(got[0][:3], ("POST", "/bot-x/still-running", "3h")); s.assertIn("silent", got[0][3]); B.phone("", "/still-running", "DELETE"); s.assertEqual(got[1][0], "DELETE")
+        finally: B.PHONE = keep; v.shutdown()
+        s.assertNotEqual(B.PHONE[:16], "http://127.0.0.1")
     def test_a_wrong_secret(s):
         s.ex.secret = "x"
         with s.assertRaises(B.Refused): s.go(0)

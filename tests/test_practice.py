@@ -22,6 +22,9 @@ class Practice(unittest.TestCase):
         s.px[0] *= .9; o = s.go(0); s.assertGreater(o["accounts"]["1000"]["value"], 1350); s.assertEqual(o["accounts"]["1000"]["contracts"], 0); s.assertEqual(len(o["accounts"]["1000"]["log"]), 4); json.dumps(o, allow_nan=False)
     def test_bad_data_trades_nothing(s):
         s.go(0); o = s.go(2, ready=False); s.assertIn("not final", o["accounts"]["100"]["problem"]); s.assertEqual(o["accounts"]["100"]["orders"], []); s.assertEqual(len(o["accounts"]["100"]["log"]), 1); o = s.go(2); s.assertIsNone(o["accounts"]["100"]["problem"]); s.assertGreater(o["accounts"]["100"]["contracts"], 0)
+    def test_the_emergency_average_is_checked(s):
+        kind = made_up(s.px); kind[1].closes = lambda o, now, days: [50000.0] * days; s.go2 = lambda **k: P.run(s.now, {**dict(as_of="2027-01-04", side=0, price=50000.0, ready=True, sizes=dict(rows=[dict(times=3, now=0)])), **k}, kind)
+        s.assertIsNone(s.go2()["average"]); s.assertFalse(s.go2(average=52000.0)["average"]["average_ok"]); s.assertTrue(s.go2(average=50050.0)["average"]["average_ok"])
     def test_no_keys_in_the_repository(s):
         r = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); s.assertEqual([f for d, _, F in os.walk(r) for f in F if f == "keys.json"], [])
 

@@ -25,6 +25,9 @@ TIMES, MOST = 3, 4.0                    # the page's "3x risk" level: trades 3 t
 LEVERAGE = 5                            # the setting MEXC asks for. The trade itself never opens above MOST
 FEE = .0008                             # MEXC's fee for an instant order sent by a program, checked 28 December 2026
 REACH = .003                            # an order never pays more than 0.3% past the best price
+LATE = 6                                # hours without a usable answer before the phone is told, and before the emergency exit may act
+SILENT, BEAT = "3h", 1800               # the phone is told this long after the computer's last sign of life, which is sent every BEAT seconds
+NEAR = .005                             # the emergency exit needs the price at least 0.5% past its average
 BARRED = ("canada", "united states", "usa", "us", "united kingdom", "uk", "france", "netherlands", "hong kong", "singapore", "china", "malaysia", "kazakhstan", "russia", "belarus", "north korea", "cuba", "iran", "sudan")
 DEFAULTS = {"real_money": "no", "country_i_am_in": "", "start_money": 1000, "phone_alerts": ""}
 path = lambda n: os.path.join(HERE, n)
@@ -37,12 +40,28 @@ class Refused(Exception):
     """MEXC answered no."""
 
 def say(t): print(f"{datetime.now():%d %b %H:%M}  {t}", flush=True)
+PHONE = "https://ntfy.sh"
+def phone(t, end="", method="POST", **headers):
+    """One message to the phone, if that was set up. True when it was sent."""
+    topic = str((read("settings.json") or {}).get("phone_alerts") or "")
+    if not topic: return False
+    try: urllib.request.urlopen(urllib.request.Request(f"{PHONE}/{urllib.parse.quote(topic)}{end}", data=t.encode() if t else None, method=method, headers={"Title": "Bitcoin bot", **headers}), timeout=10).close(); return True
+    except Exception as e: say(f"(the phone message could not be sent: {str(e)[:60]})"); return False
 def tell(t):
     """Says it, and sends it to the phone if that was set up. Never an amount of money, because the message goes through a free public service."""
-    say(t); topic = str((read("settings.json") or {}).get("phone_alerts") or "")
-    if topic:
-        try: urllib.request.urlopen(urllib.request.Request(f"https://ntfy.sh/{urllib.parse.quote(topic)}", data=t.encode(), headers={"Title": "Bitcoin bot"}), timeout=10).close()
-        except Exception as e: say(f"(the phone message could not be sent: {str(e)[:60]})")
+    say(t); phone(t)
+def alive(last):
+    """Leaves a warning with the message service that goes out in 3 hours, and pushes it back every half hour. If this computer goes silent, nothing pushes it back."""
+    if time.time() - last < BEAT: return last
+    return time.time() if phone("The bot's computer has been silent for 3 hours. It may be off, asleep or offline. An open trade is not being watched.", "/still-running", In=SILENT) else last
+def trouble(why, now=None):
+    """A check that did not work. The phone is told after LATE hours without a good one, and then once a day."""
+    t = time.time() if now is None else now; a = read("alive.json", {}); a.setdefault("ok", t)
+    if t - a["ok"] >= LATE * 3600 and t - a.get("told", 0) >= 86400: a["told"] = t; tell(f"No working check for {(t - a['ok']) / 3600:.0f} hours: {why}. It keeps trying.")
+    write("alive.json", a)
+def fine(now=None):
+    a = read("alive.json", {}); write("alive.json", {"ok": time.time() if now is None else now})
+    if a.get("told"): tell("Working again.")
 def read(n, other=None):
     if not os.path.exists(path(n)): return other
     with open(path(n), encoding="utf-8") as f: return json.load(f)
@@ -83,6 +102,13 @@ class Market:
         bid, ask, fair = float(d["bid1"]), float(d["ask1"]), float(d.get("fairPrice") or d["lastPrice"])
         if not 0 < bid <= ask < bid * 1.005 or abs((bid + ask) / 2 / fair - 1) > .02: raise Stop(f"the price looks wrong ({bid} / {ask}, fair {fair})")
         return bid, ask
+    def closes(s, now, days):
+        """The last finished days' closing prices, oldest first, from hourly prices, because MEXC's own days may end at another hour."""
+        end = datetime(now.year, now.month, now.day, tzinfo=timezone.utc); a = int((end - timedelta(days=days)).timestamp()); z = int(end.timestamp())
+        d = s.public(f"kline/{SYMBOL}?interval=Min60&start={a}&end={z}"); x = {int(t): float(c) for t, c in zip(d["time"], d["close"])}
+        out = [x.get(a + i * 86400 + 82800) for i in range(days)]
+        if any(c is None or not c > 0 for c in out): raise Stop("MEXC's past prices have a gap")
+        return out
     def funding(s, after):
         d = s.public(f"funding_rate/history?symbol={SYMBOL}&page_num=1&page_size=100"); return sorted((int(x["settleTime"]), float(x["fundingRate"])) for x in d["resultList"] if int(x["settleTime"]) > after)
 
@@ -146,7 +172,8 @@ class Pretend(Market):
 # ---------- what the page says ----------
 def signal(now, get=None):
     """The size the 3x level holds: 1.5 means a long worth 1.5 times the money, -2 a short worth twice the money, 0 cash."""
-    m = (get or (lambda: http("GET", f"{SIGNAL}?t={int(now.timestamp())}")))()
+    try: m = (get or (lambda: http("GET", f"{SIGNAL}?t={int(now.timestamp())}")))()
+    except Halt: raise Stop("the page refused the connection")
     try:
         day = datetime.strptime(m["as_of"], "%Y-%m-%d").replace(tzinfo=timezone.utc); row = next(r for r in m["sizes"]["rows"] if r["times"] == TIMES); side, size, price, ready = int(m["side"]), float(row["now"]), float(m["price"]), m["ready"]
     except (KeyError, StopIteration, TypeError, ValueError): raise Stop("the page's data has a form this bot does not know")
@@ -204,6 +231,22 @@ def settle(ex, st, save, k):
     resolve(ex, st, save); st["holds"] = ex.position(); save()
     raise Stop("the order is only partly done. The next check goes on")
 
+def leave(ex, st, save, k):
+    """Finishes an emergency exit, also after a crash halfway. Then it stays out until the page starts a new trade."""
+    if st["pending"]: settle(ex, st, save, k)
+    way = st.pop("leaving"); st.update(joined=False, skip=way); save()
+    tell(f"Emergency exit: the page is not answering, and the price closed on the wrong side of its 50-day average, so the {'long' if way > 0 else 'short'} was closed. It waits for the next new trade.")
+
+def emergency(ex, st, now, save, k, why):
+    """The page has given no answer for LATE hours and a trade is open. A long always ends when a day closes below the 50-day average, and a short
+    when one closes above it, so that much can be decided here, from MEXC's own prices. It can only close a trade, never open one."""
+    if not (st.get("joined") and st["size"]) or now.hour < LATE: return False
+    try: c = ex.closes(now, 50)
+    except (Stop, Halt, Refused, KeyError, TypeError, ValueError) as e: say(f"The emergency exit could not read past prices: {str(e)[:80]}"); return False
+    gap = c[-1] / (sum(c) / len(c)) - 1; way = 1 if st["size"] > 0 else -1
+    if gap * way > -NEAR: return False
+    st.update(goal=0.0, size=0.0, day=(now - timedelta(days=1)).strftime("%Y-%m-%d"), pending=True, leaving=way); save(); say(f"The page is not usable: {why}."); leave(ex, st, save, k); return True
+
 def check(ex, st, now, save, start=None, get=None):
     """Makes the account match the page. `st` is what the bot remembers between checks."""
     if st.get("halted"): raise Halt(st["halted"])
@@ -216,7 +259,12 @@ def check(ex, st, now, save, start=None, get=None):
         if e < 20: raise Halt(f"the futures account holds only ${e:,.2f}")
         st.update(size=0.0, holds=0.0, goal=0.0, pending=False, day=None, joined=False, start=e); save()
     if not st["pending"] and abs(have - st["holds"]) >= k["least"] - 1e-9: raise Halt(f"the account holds {have:g} contracts, but the bot left {st['holds']:g}. It was changed by hand or liquidated")
-    s = signal(now, get); bid, ask = ex.quote(); mid = (bid + ask) / 2
+    if "leaving" in st: leave(ex, st, save, k)
+    try: s = signal(now, get)
+    except Stop as e:
+        if emergency(ex, st, now, save, k, e): return st
+        raise
+    bid, ask = ex.quote(); mid = (bid + ask) / 2
     if abs(mid / s["price"] - 1) > .25: raise Stop(f"the price moved over 25% since the day ended (${s['price']:,.0f} to ${mid:,.0f})")
     if not st["joined"]:                                   # a trade that is already under way is left alone: its size and entry belong to another price
         if s["size"] and (st["day"] is None or s["size"] * st.get("skip", 0) > 0): st.update(skip=s["size"], day=s["day"]); save(); say(f"The page is already in {words(s['size'])}. Waiting for the next new trade."); return st
@@ -257,11 +305,13 @@ def once():
         if os.path.exists(path("STOP")): say("Stopped by the STOP file. Delete it to go on."); return
         p = lock(); ex, name, start = account(); st = read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: write(name, st), start)
         say(f"{'REAL' if ex.real else 'Pretend'} account ${ex.equity():,.2f}. Holding {words(st['size']) if st.get('joined') else 'cash'}.")
-    except Stop as e: say(f"No trade this time: {e}.")
-    except Refused as e: say(f"MEXC said no: {e}.")
+        fine()
+    except Stop as e: say(f"No trade this time: {e}."); trouble(e)
+    except Refused as e: say(f"MEXC said no: {e}."); trouble(f"MEXC said no ({e})")
     except Halt as e:
         if name and st and not st.get("halted") and "refused the connection" not in str(e): st["halted"] = str(e); write(name, st)
-        news = not st.get("told"); st["told"] = True if st.get("halted") else None
+        if not st.get("halted"): a = read("alive.json", {}); news = time.time() - a.get("asked", 0) >= 86400; write("alive.json", {**a, "asked": time.time() if news else a["asked"]})
+        else: news = not st.get("told"); st["told"] = True
         if name and st.get("halted"): write(name, st)
         (tell if news else say)(f"STOPPED, please look: {e}." + (" When it is fixed, run: python mexc_bot.py resume" if st.get("halted") else ""))
     finally:
@@ -287,8 +337,8 @@ def setup():
         if c["country_i_am_in"].strip().lower() in BARRED: print(f"\nMEXC does not allow trading from {c['country_i_am_in']}. The bot stays on pretend money."); real = False
     num = lambda x: x.replace(".", "", 1).isdigit() and float(x) >= 20
     c["start_money"] = float(ask("How many dollars does it start with? (20 or more)", num, "Type a number, such as 100.")); c["real_money"] = "no"
-    if ask("Messages on your phone when something changes? They hold no amounts. Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes":
-        c["phone_alerts"] = c["phone_alerts"] or "bot-" + secrets.token_urlsafe(18); print(f"\nInstall the free app ntfy, tap +, and subscribe to this exact name:\n   {c['phone_alerts']}\nKeep the name to yourself.\n")
+    if ask("Messages on your phone when something changes, or when the bot or this computer stops working? They hold no amounts. Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes":
+        c["phone_alerts"] = c["phone_alerts"] or "bot-" + secrets.token_urlsafe(18); print(f"\nInstall the free app ntfy, tap +, and subscribe to this exact name:\n   {c['phone_alerts']}\nKeep the name to yourself.\n"); write("settings.json", c); input("Press Enter when you have done that, and a test message is sent: "); print("Sent. If nothing arrives within a minute, check the name.\n" if phone("Test: messages from the bot work.") else "It could not be sent. Check the internet connection and run the setup again.\n")
     else: c["phone_alerts"] = ""
     write("settings.json", c)
     if real:
@@ -312,7 +362,11 @@ def order_test(ex, say_ok=None):
 def main(a):
     if a == "loop":
         awake(); say("Running. Leave this window open. Press Ctrl+C to stop.")
-        while True: once(); time.sleep(900)
+        last = 0
+        try:
+            while True: once(); last = alive(last); time.sleep(900)
+        except KeyboardInterrupt:
+            phone("", "/still-running", "DELETE"); say("Stopped by you. Nothing watches the trade until it is started again.")
     elif a == "setup": setup()
     elif a == "test":
         ex, name, _ = account()

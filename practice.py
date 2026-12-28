@@ -5,7 +5,7 @@ futures are used for that run and the page says so. The fee is always MEXC's. No
 Once a day a drill opens and closes a long and a short with a throwaway account, because the strategy itself can wait for weeks.
 """
 import csv, json, os, shutil, sys, tempfile, time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import trader
 from engine.collect import ROOT
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "mexc"))
@@ -14,6 +14,7 @@ import mexc_bot as B
 START = (1000, 100)
 class OnOkx(B.Pretend):
     """The same pretend account, priced on OKX. The contract is MEXC's, as read on 28 December 2026."""
+    def closes(s, now, days): raise B.Stop("past prices are only read from MEXC")
     def contract(s): return dict(size=.0001, least=1.0, step=1.0, tick=.1, api=True)
     def quote(s):
         b, a = trader._swap()
@@ -37,6 +38,12 @@ def drill(kind):
         cost = 1000 - ex.equity(); assert 0 < cost < 25, f"the cost was ${cost:.2f}"; return dict(ok=True, cost=round(cost, 2))
     except Exception as e: return dict(ok=False, why=str(e)[:160])
     finally: shutil.rmtree(B.HERE, ignore_errors=True); B.HERE = keep
+
+def average(ex, now, page):
+    """The emergency exit's own 50-day average, against the page's. Only when both are for the same day."""
+    if page.get("as_of") != (now - timedelta(days=1)).strftime("%Y-%m-%d") or not page.get("average"): return {}
+    try: c = ex.closes(now, 50); gap = (sum(c) / len(c) / page["average"] - 1) * 100; return dict(average_gap=round(gap, 3), average_ok=abs(gap) < .5 and abs(c[-1] / page["price"] - 1) < .005)
+    except Exception as e: return dict(average_ok=False, average_why=str(e)[:120])
 
 def run(now=None, page=None, kind=None):
     now = now or datetime.now(timezone.utc); base = f"{ROOT}/data/mexc"; os.makedirs(base, exist_ok=True); p = f"{base}/practice.json"; old = {}
@@ -68,6 +75,10 @@ def run(now=None, page=None, kind=None):
         try: r = drill(kind)
         finally: B.say = keep
         out["drill"] = dict(r, day=d, source=name); out["drills"] += r["ok"]; out["failed_drills"] += not r["ok"]; print("Practice drill:", out["drill"])
+    out["average"] = old.get("average")
+    if not out["average"] or out["average"]["day"] != d or not out["average"]["average_ok"]:
+        r = average(kind(START[0]), now, page)
+        if r: out["average"] = dict(day=d, source=name, **r); print("Emergency exit's average:", out["average"])
     with open(p + ".tmp", "w", encoding="utf-8") as f: json.dump(out, f, indent=1, allow_nan=False)
     os.replace(p + ".tmp", p); return out
 
