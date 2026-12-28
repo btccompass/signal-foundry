@@ -160,6 +160,30 @@ class T(unittest.TestCase):
         try:
             B.fine(z); B.trouble("x", z + 5 * h); s.assertEqual(out, []); B.trouble("x", z + 6 * h); B.trouble("x", z + 7 * h); s.assertEqual(len(out), 1); B.trouble("x", z + 31 * h); s.assertEqual(len(out), 2); B.fine(z + 32 * h); s.assertEqual(out[-1], "Working again."); B.fine(z + 33 * h); B.trouble("x", z + 34 * h); s.assertEqual(len(out), 3)
         finally: B.tell = keep
+    def test_the_daily_message(s):
+        out = []; keep = B.phone; B.phone = lambda t, *a, **k: out.append(t) or True; d = lambda day, h=1: datetime(2026, 12, day, h, tzinfo=timezone.utc)
+        ok = lambda day, size, holds=5.0: dict(day=f"2026-12-{day - 1:02d}", size=size, holds=holds if size else 0.0, joined=True, pending=False)
+        try:
+            B.report(ok(10, 0), now=d(10)); s.assertEqual(out, [])                                             # no phone set up
+            B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "bot-x"})
+            def says(n, *w):
+                s.assertEqual(len(out), n, out)
+                for x in w: s.assertIn(x, out[-1])
+            B.report(ok(10, 0), now=d(10)); says(1, "Nothing to do: it stays in cash"); B.report(ok(10, 0), now=d(10, 9)); says(1)
+            B.report(ok(10, 0), now=d(11)); says(1)                                                            # yesterday's answer is not today's check
+            B.report(ok(11, 1.38), now=d(11)); says(2, "Done: it changed to a long of 1.38"); B.report(ok(12, 1.38), now=d(12)); says(3, "Nothing to do: it keeps a long of 1.38")
+            B.report(ok(12, 1.38), "late page", now=d(13)); says(3); B.report(ok(12, 1.38), "late page", now=d(13, 3)); says(4, "There is a problem", "late page"); B.report(ok(12, 1.38), "late page", now=d(13, 4)); says(4)
+            B.report(ok(13, 0), now=d(13, 5)); says(5, "Done: the trade was closed"); B.report(ok(13, 0), "x", now=d(13, 7)); says(5)
+            B.report({**ok(14, -2), "pending": True}, "MEXC refused the order", now=d(14)); says(6, "wants to change to a short of 2.00", "refused"); B.report(ok(14, -2), now=d(14, 2)); says(7, "Done: it changed to a short")
+            B.report({**ok(14, -2), "halted": "look"}, "look", now=d(15, 0)); says(8, "stopped and needs you"); B.report(ok(15, 1, 0.0), now=d(15)); says(9, "smallest trade")
+            B.phone = lambda *a, **k: False; B.report(ok(16, 0), now=d(16)); B.phone = lambda t, *a, **k: out.append(t) or True; B.report(ok(16, 0), now=d(16, 2)); says(10, "Done: the trade was closed")   # a message that did not go out is tried again
+            B.phone = lambda *a, **k: 1 / 0; B.report(ok(17, 0), now=d(17)); s.assertFalse(any("$" in x for x in out))
+        finally: B.phone = keep
+    def test_the_daily_message_in_a_whole_run(s):
+        out = []; keep = B.phone; s.now = datetime.now(timezone.utc); s.f.cash = 1000.0; B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "bot-x"}); B.phone = lambda t, *a, **k: out.append(t) or True
+        try:
+            s.sig = s.page(0); s.cli("run"); s.cli("run"); s.assertEqual([x for x in out if x.startswith("Daily")], ["Daily check. Nothing to do: it stays in cash."])
+        finally: B.phone = keep
     def test_a_surprise_does_not_end_the_bot(s):
         s.now = datetime.now(timezone.utc); s.sig = lambda: 1 / 0; s.f.cash = 1000.0; s.assertIn("Something unexpected: ZeroDivisionError", s.cli("run")); s.assertFalse(os.path.exists(B.path("LOCK"))); s.sig = s.page(0); s.assertIn("Holding cash", s.cli("run"))
     def test_the_sign_of_life(s):

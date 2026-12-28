@@ -327,22 +327,42 @@ def lock():
     try: os.close(os.open(p, os.O_CREAT | os.O_EXCL)); return p
     except FileExistsError: raise Stop("another copy is running")
 
+TALK = 3                                # hours after the day ended before a check that is not finished yet is worth a daily message
+def report(st, why=None, now=None):
+    """One message to the phone every day: looked and nothing to do, looked and did something, or there is a problem (`why`). Never an amount of money. It can never stop the bot."""
+    try:
+        if not (read("settings.json") or {}).get("phone_alerts"): return
+        now = now or datetime.now(timezone.utc); day = (now - timedelta(days=1)).strftime("%Y-%m-%d"); a = read("daily.json", {}); size = st.get("size", 0.0) if st.get("joined") else 0.0
+        if why is None:
+            if a.get("done") == day or st.get("day") != day: return
+            if size and not st.get("holds"): t = f"The plan wants {words(size)}, but that is under MEXC's smallest trade for this account, so nothing was done."
+            elif abs(size - a.get("size", 0.0)) > 5e-4: t = f"Done: it changed to {words(size)}, and the account shows it." if size else "Done: the trade was closed, and it is now in cash."
+            else: t = f"Nothing to do: it keeps {words(size)}." if size else "Nothing to do: it stays in cash."
+            say(t)
+            if phone(f"Daily check. {t}"): write("daily.json", {**a, "done": day, "size": size})
+        else:
+            if a.get("problem") == day or not st.get("pending") and (a.get("done") == day or now.hour < TALK and not st.get("halted")): return
+            t = f"The bot is stopped and needs you: {why}." if st.get("halted") else f"It wants to change to {words(size)}, but there is a problem: {why}. It keeps trying." if st.get("pending") else f"There is a problem, so nothing was done yet: {why}. It keeps trying."
+            if phone(f"Daily check. {t}"): write("daily.json", {**a, "problem": day})
+    except Exception as e: say(f"(the daily message failed: {type(e).__name__}: {str(e)[:60]})")
+
 def once():
     p = None; name = None; st = {}
     try:
         if os.path.exists(path("STOP")): say("Stopped by the STOP file. Delete it to go on."); return
         p = lock(); ex, name, start = account(); st = read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: write(name, st), start)
         say(f"{'REAL' if ex.real else 'Pretend'} account ${ex.equity():,.2f}. Holding {words(st['size']) if st.get('joined') else 'cash'}.")
-        fine()
-    except Stop as e: say(f"No trade this time: {e}."); trouble(e)
-    except Refused as e: say(f"MEXC said no: {e}."); trouble(f"MEXC said no ({e})")
+        fine(); report(st)
+    except Stop as e: say(f"No trade this time: {e}."); trouble(e); report(st, e)
+    except Refused as e: say(f"MEXC said no: {e}."); trouble(f"MEXC said no ({e})"); report(st, f"MEXC said no ({e})")
     except Exception as e:                                 # anything unforeseen: nothing more is done now, and the next check starts afresh
-        if not isinstance(e, Halt): say(f"Something unexpected: {type(e).__name__}: {str(e)[:120]}."); trouble(f"something unexpected ({type(e).__name__})"); return
+        if not isinstance(e, Halt): say(f"Something unexpected: {type(e).__name__}: {str(e)[:120]}."); trouble(f"something unexpected ({type(e).__name__})"); report(st, f"something unexpected ({type(e).__name__})"); return
         if name and st and not st.get("halted") and "refused the connection" not in str(e): st["halted"] = str(e); write(name, st)
         if not st.get("halted"): a = read("alive.json", {}); news = time.time() - a.get("asked", 0) >= 86400; write("alive.json", {**a, "asked": time.time() if news else a["asked"]})
         else: news = not st.get("told"); st["told"] = True
         if name and st.get("halted"): write(name, st)
         (tell if news else say)(f"STOPPED, please look: {e}." + (" When it is fixed, run: python mexc_bot.py resume" if st.get("halted") else ""))
+        if st.get("halted") and not news: report(st, e)
     finally:
         if p and os.path.exists(p): os.remove(p)
 
