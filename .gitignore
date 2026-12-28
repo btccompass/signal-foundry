@@ -1,0 +1,5 @@
+__pycache__/
+keys.json
+mexc/*.json
+mexc/*.csv
+running.lock

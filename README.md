@@ -22,6 +22,7 @@ The money checks (broad dollar, central bank money, financial conditions, 2-year
 - `data/money_inputs.json`: the last year of every money figure, kept in case a source is down
 - `data/plan.json`: the cycle plan today. `data/plan_log.csv`: the live record, one line a day, never rewritten
 - `trader.py`: the live test. Paper accounts that follow the plans by themselves at real prices. `data/paper.json` is the record; `data/paper_trades.csv` and `data/paper_log.csv` are copies of it. No real money
+- `practice.py`: runs `mexc/mexc_bot.py` with pretend money ($1,000 and $100) in every update, and a daily drill. `data/mexc/` is the record. No keys, no real orders. Never put `keys.json` in this repository
 - `engine/brief.py`: the daily summary. `data/brief.json` is its output
 - `data/latest.json`: market readings. `data/snapshots/`: every past day, kept as it was
 - `data/forecasts.json`: the forecast scoreboard. Add forecasts here; do not edit old ones

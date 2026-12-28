@@ -1,0 +1,168 @@
+"""Tests against a made-up MEXC on this computer. It checks every signature and can fail in the ways a real exchange fails. No real orders."""
+import hashlib, hmac, json, os, random, shutil, tempfile, threading, time, unittest
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+import sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mexc")); import mexc_bot as B
+B.say = lambda t: None
+KEY, SECRET = "mx0test", "s3cret"
+
+class Fake:
+    """One futures account in hedge mode, cross margin."""
+    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0
+    def equity(s): return s.cash + 1e-4 * (s.pos[1] * (s.price - s.avg[1]) - s.pos[2] * (s.price - s.avg[2]))
+    def order(s, o):
+        bid, ask = s.price * (1 - s.spread), s.price * (1 + s.spread); side, v = o["side"], o["vol"]; assert o["type"] == 3 and o["openType"] == 2 and o["positionMode"] == 1 and o["symbol"] == "BTC_USDT" and isinstance(v, int) and v > 0, o
+        px = ask if side in (1, 2) else bid; assert (o["price"] >= px if side in (1, 2) else o["price"] <= px); assert abs(o["price"] / px - 1) < .0032; assert abs(o["price"] * 10 - round(o["price"] * 10)) < 1e-6
+        if s.refuse: return dict(success=False, code=s.refuse, message="refused")
+        v = max(1, int(v * s.fill)); w = {1: 1, 4: 1, 2: 2, 3: 2}[side]; s.orders.append((side, v))
+        if side in (2, 4):
+            if v > s.pos[w]: return dict(success=False, code=2009, message="position not enough")
+            s.cash += 1e-4 * v * (px - s.avg[w]) * (1 if w == 1 else -1); s.pos[w] -= v
+        else:
+            if (s.pos[w] + v) * 1e-4 * px / o["leverage"] > s.equity(): return dict(success=False, code=2005, message="balance insufficient")
+            s.avg[w] = (s.avg[w] * s.pos[w] + px * v) / (s.pos[w] + v); s.pos[w] += v
+        s.cash -= 1e-4 * v * px * .0008; return dict(success=True, code=0, data=dict(orderId="1", ts=1))
+
+class H(BaseHTTPRequestHandler):
+    f = None
+    def log_message(s, *a): pass
+    def out(s, x, code=200): b = json.dumps(x).encode(); s.send_response(code); s.end_headers(); s.wfile.write(b)
+    def do_GET(s): s.go("")
+    def do_POST(s): s.go(s.rfile.read(int(s.headers["Content-Length"])).decode())
+    def go(s, body):
+        f, u = H.f, urlparse(s.path); p = u.path.replace("/api/v1/", ""); ok = lambda d: s.out(dict(success=True, code=0, data=d))
+        if f.status: return s.out({}, f.status)
+        if p.startswith("private/"):
+            t = s.headers["Request-Time"]; good = hmac.new(SECRET.encode(), (KEY + t + (body or u.query)).encode(), hashlib.sha256).hexdigest()
+            if s.headers["ApiKey"] != KEY or s.headers["Signature"] != good or abs(time.time() * 1000 + f.skew - int(t)) > 1e4: return s.out(dict(success=False, code=602, message="signature"))
+            p = p[8:]
+        if p == "contract/ping": return ok(int(time.time() * 1000 + f.skew))
+        if p == "contract/detail": return ok(dict(symbol="BTC_USDT", state=f.state, contractSize=.0001, minVol=1, volUnit=1, priceUnit=.1, apiAllowed=True))
+        if p == "contract/ticker": return ok(dict(symbol="BTC_USDT", bid1=round(f.price * (1 - f.spread), 1), ask1=round(f.price * (1 + f.spread) + .1, 1), fairPrice=f.price, lastPrice=f.price))
+        if p == "contract/funding_rate/history": return ok(dict(resultList=[dict(symbol="BTC_USDT", fundingRate=.0001, settleTime=int(time.time() * 1000) + 1)]))
+        if p == "position/position_mode": return ok(f.mode)
+        if p == "order/list/open_orders": return ok(f.open)
+        if p == "account/assets": return ok([dict(currency="BTC", equity=9), dict(currency="USDT", equity=f.equity())])
+        if p == "position/open_positions": return ok([dict(symbol="BTC_USDT", positionType=w, openType=f.opentype, state=1, holdVol=v) for w, v in f.pos.items() if v] + f.other)
+        if p == "order/create":
+            r = f.order(json.loads(body))
+            if f.lose: f.lose -= 1; return s.out({}, 504)
+            return s.out(r)
+        s.out({}, 404)
+
+class T(unittest.TestCase):
+    @classmethod
+    def setUpClass(c): c.srv = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=c.srv.serve_forever, daemon=True).start(); c.url = f"http://127.0.0.1:{c.srv.server_port}"
+    @classmethod
+    def tearDownClass(c): c.srv.shutdown()
+    def setUp(s): s.dir = tempfile.mkdtemp(); s.keep = B.HERE; B.HERE = s.dir; H.f = s.f = Fake(); s.ex = B.Real(KEY, SECRET, s.url); s.ex.wait = 0; s.st = {}; s.now = datetime(2027, 1, 5, 1, 0, tzinfo=timezone.utc)
+    def tearDown(s): B.HERE = s.keep; shutil.rmtree(s.dir)
+    def page(s, size, **k):
+        side = (size > 0) - (size < 0); return lambda: {**dict(as_of=(s.now - timedelta(days=1)).strftime("%Y-%m-%d"), side=side, price=s.f.price, ready=True, sizes=dict(rows=[dict(times=1, now=abs(size) / 3), dict(times=3, now=abs(size))])), **k}
+    def go(s, size, **k): B.check(s.ex, s.st, s.now, lambda: B.write("state.json", s.st), 1000, s.page(size, **k)); s.now += timedelta(days=1)
+    def net(s): return s.f.pos[1] - s.f.pos[2]
+
+    def test_a_long_a_resize_a_short_and_cash(s):
+        s.go(0); s.assertEqual(s.net(), 0); s.go(1.37); s.assertEqual(s.net(), 273 + (s.net() - 273) * (abs(s.net() - 273) <= 1)); n = len(s.f.orders); s.go(1.37); s.assertEqual(len(s.f.orders), n)      # same answer, no order
+        a = s.net(); s.go(.9); s.assertLess(s.net(), a); s.assertGreater(s.net(), 0); s.go(-4); s.assertEqual(s.f.pos[1], 0); s.assertAlmostEqual(s.f.pos[2] * 1e-4 * s.f.price / s.f.equity(), 4, delta=.05); s.go(0); s.assertEqual(s.f.pos, {1: 0, 2: 0})
+    def test_it_never_opens_above_the_limit(s):
+        s.go(0); s.go(4); s.assertLessEqual(s.net() * 1e-4 * s.f.price / s.f.equity(), 4.02)
+        with s.assertRaises(B.Stop): s.go(4.5)
+    def test_a_lost_answer_cannot_double_a_trade(s):
+        s.go(0); s.f.lose = 1; s.go(2); s.assertEqual(len(s.f.orders), 1); s.assertAlmostEqual(s.net(), 400, delta=2)
+    def test_a_crash_after_the_order(s):
+        s.go(0); real = s.ex.order
+        def boom(*a): real(*a); raise KeyboardInterrupt
+        s.ex.order = boom
+        with s.assertRaises(KeyboardInterrupt): s.go(2)
+        s.ex.order = real; s.st = B.read("state.json"); s.assertTrue(s.st["pending"]); s.go(2); s.assertEqual(len(s.f.orders), 1); s.assertFalse(s.st["pending"])
+    def test_part_fills_are_finished(s):
+        s.go(0); s.f.fill = .5
+        try: s.go(2)
+        except B.Stop: pass
+        s.f.fill = 1; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=5)
+    def test_it_waits_on_bad_data(s):
+        s.go(0)
+        for k in (dict(ready=False), dict(as_of="2026-12-01"), dict(price=1.0), dict(sizes={}), dict(side=1)):
+            with s.assertRaises(B.Stop): B.check(s.ex, s.st, s.now, lambda: None, 1000, s.page(0 if "side" in k else 2, **k))
+        s.f.status = 500
+        with s.assertRaises(B.Stop): s.go(2)
+        s.f.status = None; s.f.state = 4
+        with s.assertRaises(B.Stop): s.go(2)
+        s.f.state = 0; s.f.spread = .01
+        with s.assertRaises(B.Stop): s.go(2)
+        s.assertEqual(s.f.orders, [])
+    def test_it_stops_and_asks(s):
+        for ch in (dict(mode=2), dict(open=[1]), dict(other=[dict(symbol="ETH_USDT", positionType=1, openType=2, state=1, holdVol=3)]), dict(status=403), dict(cash=5000.0), dict(cash=5.0)):
+            H.f = s.f = Fake(); s.f.__dict__.update(ch); s.st = {}
+            with s.assertRaises(B.Halt, msg=str(ch)): s.go(0)
+        H.f = s.f = Fake(); s.f.pos[1] = 5; s.st = {}
+        with s.assertRaises(B.Halt): s.go(0)
+    def test_a_liquidation_or_a_change_by_hand_stops_it(s):
+        s.go(0); s.go(2); s.f.pos[1] = 0; n = len(s.f.orders)
+        with s.assertRaises(B.Halt): s.go(2)
+        s.assertEqual(len(s.f.orders), n)
+    def test_a_refused_order_is_tried_again_later(s):
+        s.go(0); s.f.refuse = 2005
+        with s.assertRaises(B.Stop): s.go(2)
+        s.f.refuse = None; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2); s.f.refuse = 1
+        with s.assertRaises(B.Halt): s.go(0)
+    def test_it_does_not_join_a_trade_half_way(s):
+        s.go(2); s.go(1.5); s.assertEqual(s.f.orders, []); s.go(0); s.go(1); s.assertGreater(s.net(), 0)
+    def test_a_wrong_secret(s):
+        s.ex.secret = "x"
+        with s.assertRaises(B.Refused): s.go(0)
+    def test_real_money_needs_every_switch(s):
+        s.assertFalse(B.account()[0].real); c = B.settings(); c["real_money"] = "yes"; B.write("settings.json", c)
+        with s.assertRaises(B.Halt): B.account()
+        for x in ("Canada", " canada "):
+            c["country_i_am_in"] = x; B.write("settings.json", c)
+            with s.assertRaises(B.Halt): B.account()
+        c["country_i_am_in"] = "Australia"; B.write("settings.json", c)
+        with s.assertRaises(B.Halt): B.account()                                                            # no keys yet
+        B.write("keys.json", dict(key=KEY, secret=SECRET)); s.assertTrue(B.account()[0].real)
+    def test_pretend_money_sends_nothing(s):
+        s.ex = B.Pretend(1000, s.url); s.go(0); s.go(2); s.assertEqual(s.f.orders, []); s.assertAlmostEqual(s.ex.a["vol"], 400, delta=2); s.f.price = 55000; s.assertAlmostEqual(s.ex.equity(), 1000 + 200 - 1.6, delta=2); s.go(0); s.assertEqual(s.ex.a["vol"], 0)
+    def test_a_wrong_clock_is_corrected(s):
+        s.f.skew = 9e5; s.go(0); s.go(1); s.assertGreater(s.net(), 0)
+    def test_the_small_order_test(s):
+        cost = B.order_test(s.ex); s.assertEqual([a for a, _ in s.f.orders], [1, 4, 3, 2]); s.assertTrue(all(v == 1 for _, v in s.f.orders)); s.assertEqual(s.f.pos, {1: 0, 2: 0}); s.assertLess(cost, .05); s.f.pos[1] = 3
+        with s.assertRaises(B.Halt): B.order_test(s.ex)
+    def cli(s, a, typed=()):
+        import builtins, getpass; ks = (builtins.input, getpass.getpass, B.account); it = iter(typed); builtins.input = lambda *_: next(it); getpass.getpass = lambda *_: next(it); real = B.Real.__init__; pre = B.Pretend.__init__
+        B.Real.__init__ = lambda o, k, x, api=None: (real(o, k, x, s.url), setattr(o, "wait", 0))[0]; B.Pretend.__init__ = lambda o, m, api=None: pre(o, m, s.url); h = B.http; B.http = lambda m, u, *z, **k: s.sig() if u.startswith(B.SIGNAL) else h(m, u, *z, **k); out = []; keep = B.say; B.say = out.append
+        try: B.main(a); return " | ".join(out)
+        finally: builtins.input, getpass.getpass, B.account = ks; B.Real.__init__ = real; B.Pretend.__init__ = pre; B.http = h; B.say = keep
+    def test_from_setup_to_the_first_real_trade(s):
+        s.f.cash = 100.0; s.now = datetime.now(timezone.utc); s.sig = s.page(0)
+        s.cli("setup", ["real", "Canada", "100", "no"]); s.assertEqual(B.settings()["real_money"], "no")                                  # from Canada it stays on pretend money
+        s.cli("setup", ["real", "Australia", "100", "no", KEY, SECRET, "no thanks"]); s.assertEqual(B.settings()["real_money"], "no")
+        s.cli("setup", ["real", "Australia", "100", "no", KEY, SECRET, "YES"]); s.assertEqual(B.settings()["real_money"], "yes")
+        s.assertEqual(s.cli("test", ["no"]), ""); s.assertEqual(s.f.orders, []); s.assertIn("The account works", s.cli("test", ["TEST"])); n = len(s.f.orders)
+        s.assertIn("Holding cash", s.cli("run")); s.sig = s.page(1.37); s.assertIn("Buy", s.cli("run")); s.assertAlmostEqual(s.net() * 5 / s.f.equity(), 1.37, delta=.06); s.assertEqual(len(s.f.orders), n + 1)
+        s.f.pos[1] = 0; s.assertIn("STOPPED", s.cli("run")); s.assertIn("STOPPED", s.cli("run")); s.assertIn("Ready again", s.cli("resume")); s.assertIn("Waiting", s.cli("run")); s.assertEqual(len(s.f.orders), n + 1)
+        s.sig = s.page(0); s.cli("run"); s.sig = s.page(-2); s.cli("run"); s.assertLess(s.net(), 0); s.assertIn("Closed", s.cli("close", ["CLOSE"])); s.assertEqual(s.net(), 0); s.assertIn("STOP", s.cli("run"))
+    def test_two_copies(s):
+        p = B.lock()
+        with s.assertRaises(B.Stop): B.lock()
+        os.remove(p)
+    def test_eight_years_of_answers(s):
+        """Every daily answer since 2019 at the real closing prices, with one in ten runs failing somewhere. The account must end where a perfect one ends."""
+        p = os.environ.get("REPLAY")
+        if not p: s.skipTest("needs the price file")
+        s.replay(p, 1000.0); H.f = s.f = Fake(cash=100.0); s.st = {}; s.replay(p, 100.0)
+    def replay(s, p, money):
+        with open(p) as f: rows = json.load(f)
+        random.seed(4); s.f.spread = 1e-9; eq, q, k, last = money, 0.0, 0.0, rows[0][1]; off = 0
+        for day, price, size in rows:
+            s.f.price = price; s.now = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1, hours=1); eq += q * (price - last); last = price
+            if abs(size - k) > 5e-4: n = size * eq / price; eq -= abs(n - q) * price * .0008; q, k = n, size
+            for _ in range(8):
+                bad = random.random(); s.f.lose = bad < .03; s.f.status = 500 if .03 < bad < .06 else None; s.f.fill = .6 if .06 < bad < .1 else 1.0
+                try: B.check(s.ex, s.st, s.now, lambda: B.write("state.json", s.st), 1000, s.page(size)); break
+                except B.Stop: s.f.status = None
+            s.f.status = None; s.f.lose = 0; have = s.net() * 1e-4 * price; off = max(off, abs(have - q * price * s.f.equity() / eq) / s.f.equity()); s.assertGreater(s.f.equity(), 0)
+        print(f"\n  {len(rows)} days, {len(s.f.orders)} orders, bot ${s.f.equity():,.0f}, perfect ${eq:,.0f}, largest size gap {off:.3f}"); s.assertLess(abs(s.f.equity() / eq - 1), .10); s.assertLess(off, .12)
+
+if __name__ == "__main__": unittest.main()
