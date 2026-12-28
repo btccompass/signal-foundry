@@ -400,7 +400,7 @@ def setup():
         keys()
         while not checklist():
             x = B.ask("\nFix the lines that say STOP, then press Enter to check again. Type keys to enter the keys again, or no to leave it on pretend money:").lower()
-            if x == "no": real = False; break
+            if x == "no": real = False; print("\nReal money stays off."); break
             if x == "keys": keys()
     if real:
         ex = Real(*B.keys()); b, a = ex.spot(); v = usd(ex.look(), (a + b) / 2); c["start_money"] = math.ceil(v * 100) / 100; w = signal(datetime.now(timezone.utc), c["version"])["want"]
