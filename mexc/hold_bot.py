@@ -312,7 +312,7 @@ def once():
     try:
         if os.path.exists(B.path("STOP")): B.say("Stopped by the STOP file. Delete it to go on."); return
         p = B.lock(); ex, name, start, version = account(); st = B.read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: B.write(name, st), version, start)
-        b, a = ex.spot(); B.say(f"{'REAL' if ex.real else 'Pretend'} account ${usd(ex.look(), (a + b) / 2):,.2f}. Holding: {words(st['want'])}."); B.fine(); report(st)
+        b, a = ex.spot(); B.say(f"{'REAL' if ex.real else 'Pretend'} account ${usd(ex.look(), (a + b) / 2):,.2f}. Holding: {words(st['want'])}."); B.fine(); report(st); return True
     except Stop as e: B.say(f"No trade this time: {e}."); B.trouble(e); report(st, e)
     except Refused as e: B.say(f"MEXC said no: {e}."); B.trouble(f"MEXC said no ({e})"); report(st, f"MEXC said no ({e})")
     except Exception as e:
@@ -424,9 +424,9 @@ def keys():
 
 def main(a):
     if a == "loop":
-        import signal as signals; signals.signal(signals.SIGTERM, lambda *_: sys.exit(0)); B.say("Running."); last = 0
+        import signal as signals; signals.signal(signals.SIGTERM, lambda *_: sys.exit(0)); B.say("Running."); last = 0; quick = 0; time.sleep(20 if settings()["version"] == "long15" else 40)      # the three bots share one address, so they do not all ask MEXC at the same second
         try:
-            while True: once(); last = B.alive(last); time.sleep(900)
+            while True: ok = once(); last = B.alive(last); quick = 0 if ok else quick + 1; time.sleep(120 if 0 < quick <= 3 else 900)      # a busy moment is tried again soon
         except KeyboardInterrupt: B.phone("", B.quiet_id(), "DELETE"); B.say("Stopped by you.")
     elif a == "setup": setup()
     elif a == "keys": keys()

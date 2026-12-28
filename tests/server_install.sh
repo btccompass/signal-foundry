@@ -34,7 +34,7 @@ for v in long15 long; do
   printf 'pretend\n1000\n' | bot $v setup | tee /tmp/$v.txt; grep -q "A test message was sent" /tmp/$v.txt; grep -q "The bot is running" /tmp/$v.txt
   test "$(stat -c %a "$HOME/bot-$v")" = 700; grep -q "$topic" "$HOME/bot-$v/settings.json"
 done
-sleep 60; for v in long15 long; do bot $v log | tee /tmp/$v.log; grep -q "Pretend account" /tmp/$v.log; systemctl is-active "long-bot@bot-$v"; done
+for v in long15 long; do for _ in $(seq 40); do bot $v log > /tmp/$v.log; grep -q "Pretend account" /tmp/$v.log && break; sleep 10; done; cat /tmp/$v.log; grep -q "Pretend account" /tmp/$v.log; systemctl is-active "long-bot@bot-$v"; done
 bot long15 check | tee /tmp/check.txt; grep -q "OK    Contract for the extra half" /tmp/check.txt; grep -q "OK    Today's answer from the page" /tmp/check.txt; ! grep -q STOP /tmp/check.txt
 # a wrong key is refused in plain words, on both sides of MEXC
 { for x in real Australia abc def; do sleep 5; echo "$x"; done; sleep 30; echo no; sleep 5; } | script -qec "bot long setup" /dev/null | tee /tmp/realh.txt || true
