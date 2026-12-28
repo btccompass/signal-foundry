@@ -69,27 +69,47 @@
    "loan": null,
    "short": null,
    "fees": 4.780004977015144
+  },
+  "tuned": {
+   "cash": 10000.0,
+   "btc": 0.0,
+   "size": 0.0,
+   "fut": null,
+   "loan": null,
+   "short": null,
+   "fees": 0.0
+  },
+  "tuned15": {
+   "cash": 10000.0,
+   "btc": 0.0,
+   "size": 0.0,
+   "fut": null,
+   "loan": null,
+   "short": null,
+   "fees": 0.0
   }
  },
  "done": "2026-12-27",
- "runs": 12,
+ "runs": 13,
  "held_back": 0,
  "days": 2,
  "missed_days": 0,
  "streak": 2,
  "values": {
-  "spot": 9563.61,
-  "plan": 9563.61,
-  "extra": 9563.61,
-  "hold": 9563.61,
-  "safe": 9563.61,
+  "spot": 9545.78,
+  "plan": 9545.78,
+  "extra": 9545.78,
+  "hold": 9545.78,
+  "safe": 9545.78,
   "main": 10000.0,
   "calm": 10000.0,
-  "bounce": 9995.22
+  "bounce": 9986.3,
+  "tuned": 10000.0,
+  "tuned15": 10000.0
  },
- "price": 48020.75,
- "priced": "2026-12-28 07:36 UTC",
- "updated": "2026-12-28 07:36 UTC",
+ "price": 47931.23,
+ "priced": "2026-12-28 07:55 UTC",
+ "updated": "2026-12-28 07:55 UTC",
  "problems": [],
  "holds": {
   "own": true,
