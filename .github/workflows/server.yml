@@ -1,14 +1,14 @@
 name: Test the server version of the bot
 on:
   push:
-    paths: ["mexc/install.sh", "mexc/mexc_bot.py", ".github/workflows/server.yml"]
+    paths: ["mexc/install.sh", "mexc/mexc_bot.py", "mexc/hold_bot.py", "tests/server_install.sh", ".github/workflows/server.yml"]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   install:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install it as on a real server, with pretend money

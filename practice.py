@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import trader
 from engine.collect import ROOT
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "mexc"))
-import mexc_bot as B
+import hold_bot as L, mexc_bot as B
 
 START = (1000, 100)
 class OnOkx(B.Pretend):
@@ -82,4 +82,51 @@ def run(now=None, page=None, kind=None):
     with open(p + ".tmp", "w", encoding="utf-8") as f: json.dump(out, f, indent=1, allow_nan=False)
     os.replace(p + ".tmp", p); return out
 
-if __name__ == "__main__": run()
+# ---------- the two long-term bots ----------
+def long_drill(version, kind):
+    """The whole plan in a minute with a throwaway account: buy, extra half, half sold, all sold, short, buy again."""
+    keep = B.HERE; B.HERE = tempfile.mkdtemp()
+    try:
+        ex = kind(2000); st = dict(version=version, day="drill", last=None, pending=False, ci=0, cs=0, btc=0.0, want=dict(L.OUT)); b, a = ex.spot(); start = 2000; seen = []
+        for w in (dict(own=True), dict(own=True, extra=version == "long15"), dict(own=True), dict(own=True, half=True), dict(), dict(short=True), dict(own=True), dict()):
+            w = {**L.OUT, **w}; was = st["want"]
+            for k, n in (("half", "keep"), ("short", "bet"), ("extra", "more")):
+                if w[k] and not was[k]: st[n] = None
+            st.update(want=w, pending=True); L.settle(ex, st, lambda: None); A = ex.look(); v = L.usd(A, (a + b) / 2); share = (A["btc"] + A["fbtc"]) * (a + b) / 2 / v; seen.append(round(share, 3))
+            if abs(share - (.5 if w["half"] else 1.0 if w["own"] else 0.0)) > .02 or bool(A["ci"]) != w["extra"] or bool(A["cs"]) != w["short"]: raise B.Stop(f"{L.words(w)} came out as {A}")
+        cost = start - v; assert 0 < cost < 40, f"the cost was ${cost:.2f}"; return dict(ok=True, cost=round(cost, 2))
+    except Exception as e: return dict(ok=False, why=f"{type(e).__name__}: {str(e)[:160]}")
+    finally: shutil.rmtree(B.HERE, ignore_errors=True); B.HERE = keep
+
+def run_long(now=None, page=None, kind=None, money=1000):
+    now = now or datetime.now(timezone.utc); base = f"{ROOT}/data/mexc"; p = f"{base}/long.json"; old = {}; stamp = now.strftime("%Y-%m-%d %H:%M UTC"); d = now.strftime("%Y-%m-%d"); kind = kind or L.Pretend
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f: old = json.load(f)
+    if page is None:
+        with open(f"{ROOT}/data/plan.json", encoding="utf-8") as f: page = json.load(f)
+    out = dict(updated=stamp, started=old.get("started", stamp), runs=old.get("runs", 0) + 1, bots={}); keep = B.HERE, B.say; said = []; B.say = lambda t: said.append(t)
+    try:
+        for v in L.NAMES:
+            B.HERE = f"{base}/{v}"; os.makedirs(B.HERE, exist_ok=True); st = B.read("pretend_state.json", {}); was = old.get("bots", {}).get(v, {}); problem = None; said.clear(); ex = kind(money); save = lambda: B.write("pretend_state.json", st)
+            try: L.check(ex, st, now, save, v, money, lambda: page)
+            except (B.Stop, B.Refused) as e: problem = str(e)
+            except B.Halt as e:
+                problem = str(e)
+                if st: st["halted"] = str(e); save()
+            except Exception as e: problem = f"{type(e).__name__}: {str(e)[:120]}"
+            try: b, a = ex.spot(); A = ex.look(); value = round(L.usd(A, (a + b) / 2), 2)
+            except Exception: A = {}; value = was.get("value", float(money))
+            log = was.get("log", []); orders = []
+            if not problem and st.get("day") and (not log or log[-1][0] < st["day"]): log = log + [[st["day"], value]]
+            if os.path.exists(B.path("pretend_trades.csv")):
+                with open(B.path("pretend_trades.csv"), encoding="utf-8") as f: orders = list(csv.DictReader(f))
+            drill_ = was.get("drill")
+            if not drill_ or drill_["day"] != d or not drill_["ok"]: drill_ = dict(long_drill(v, kind), day=d)
+            out["bots"][v] = dict(start=money, value=value, want=st.get("want"), extra=A.get("ci", 0), short=A.get("cs", 0), halted=st.get("halted"), problem=problem, orders=orders[-60:], log=log, drill=drill_); print(f"Practice {v}:", value, "|", problem or "ok", "|", "; ".join(said), "| drill", drill_)
+    finally: B.HERE, B.say = keep
+    with open(p + ".tmp", "w", encoding="utf-8") as f: json.dump(out, f, indent=1, allow_nan=False)
+    os.replace(p + ".tmp", p); return out
+
+if __name__ == "__main__":
+    try: run()
+    finally: run_long()

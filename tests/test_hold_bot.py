@@ -1,0 +1,208 @@
+"""Tests of the long-term bot against a made-up MEXC with two wallets, spot orders, transfers and two kinds of futures. No real orders."""
+import contextlib, hashlib, hmac, io, json, os, random, shutil, sys, tempfile, threading, time, unittest
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+import numpy as np
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = [R, os.path.join(R, "mexc")]
+import hold_bot as L, mexc_bot as B
+KEY, SECRET = "mx0long", "s3cret"
+
+class Clock:
+    """The bot's own clock, so a two-minute wait costs nothing."""
+    def __init__(s): s.t = 1.8e9
+    def time(s): s.t += .05; return s.t
+    def sleep(s, x): s.t += x
+
+class Fake:
+    def __init__(s, usdt=1000.0, price=50000.0, clock=None):
+        s.w = dict(usdt=usdt, btc=0.0, fusdt=0.0, fbtc=0.0); s.ci = s.cs = 0; s.pi = s.ps = 0.0; s.price = price; s.clock = clock or time; s.fill = 1.0; s.lag = 0; s.seen = []; s.book = {}; s.lose = s.drop = 0; s.refuse = None; s.blind = 0; s.log = []; s.other = []; s.fee = .0005; s.ffee = .0008; s.mode = 1; s.days = None; s.spread = 1e-5; s.err = None
+    def px(s): return s.price * (1 - s.spread), s.price * (1 + s.spread)
+    def upnl(s): return (s.ci * 100 * (1 / s.pi - 1 / s.price) if s.ci else 0.0, s.cs * 1e-4 * (s.ps - s.price) if s.cs else 0.0)
+    def state(s):
+        b, u = s.upnl(); return dict(s.w, ci=s.ci, cs=s.cs, eb=s.w["fbtc"] + b, eu=s.w["fusdt"] + u, ab=max(0, s.w["fbtc"] + min(b, 0) - (s.ci * 100 / s.pi / 5 if s.ci else 0)), au=max(0, s.w["fusdt"] + min(u, 0) - s.cs * 1e-4 * s.ps / 5))
+    def total(s): x = s.state(); return (x["btc"] + x["eb"]) * s.price + x["usdt"] + x["eu"]
+    def shown(s):
+        """A slow exchange shows the old account for a while."""
+        t = s.clock.time(); s.seen = [q for q in s.seen if q[0] > t]; return s.seen[0][1] if s.seen else s.state()
+    def change(s):
+        if s.lag: s.seen.append((s.clock.time() + s.lag, s.state()))
+    def spot(s, q):
+        b, a = s.px(); buy = q["side"] == "BUY"; n, p = float(q["quantity"]), float(q["price"]); assert q["type"] == "IMMEDIATE_OR_CANCEL" and q["symbol"] == "BTCUSDT" and len(q["newClientOrderId"]) <= 32; k = a if buy else b
+        assert (p >= k if buy else p <= k) and abs(p / k - 1) < .0045, (p, k); assert len(q["quantity"].split(".")[1]) <= 6 and len(q["price"].split(".")[1]) <= 2
+        if n * p < 1: return 400, dict(code=30002, msg="The minimum transaction volume cannot be less than : 1USDT")
+        if buy and n * p > s.w["usdt"] + 1e-6 or not buy and n > s.w["btc"] + 1e-9: return 400, dict(code=30004, msg="Insufficient position")
+        s.change(); n = round(n * s.fill, 6); s.w["btc"] += n if buy else -n; s.w["usdt"] += -n * k * (1 + s.fee) if buy else n * k * (1 - s.fee); s.book[q["newClientOrderId"]] = n; s.log.append((q["side"], n)); return 200, dict(symbol="BTCUSDT", orderId="C02__1", price=q["price"], origQty=q["quantity"])
+    def future(s, o):
+        b, a = s.px(); assert o["type"] == 3 and o["openType"] == 2 and o["positionMode"] == 1 and isinstance(o["vol"], int) and o["vol"] > 0 and len(o["externalOid"]) <= 32; side, v, up = o["side"], o["vol"], o["side"] in (1, 2); k = a if up else b; assert (o["price"] >= k if up else o["price"] <= k) and abs(o["price"] / k - 1) < .0045; no = lambda c, m: dict(success=False, code=c, message=m); v = max(1, int(v * s.fill)); x = s.state()
+        if o["symbol"] == "BTC_USD":
+            assert side in (1, 4)
+            if side == 1:
+                if v * 100 / k / o["leverage"] > x["ab"]: return no(2005, "balance insufficient")
+                s.change(); s.pi = (s.ci + v) / ((s.ci / s.pi if s.ci else 0) + v / k); s.ci += v
+            else:
+                if v > s.ci: return no(2009, "position not enough")
+                s.change(); s.w["fbtc"] += v * 100 * (1 / s.pi - 1 / k); s.ci -= v
+            s.w["fbtc"] -= v * 100 / k * s.ffee
+        else:
+            assert o["symbol"] == "BTC_USDT" and side in (2, 3)
+            if side == 3:
+                if v * 1e-4 * k / o["leverage"] > x["au"]: return no(2005, "balance insufficient")
+                s.change(); s.ps = (s.ps * s.cs + k * v) / (s.cs + v); s.cs += v
+            else:
+                if v > s.cs: return no(2009, "position not enough")
+                s.change(); s.w["fusdt"] += v * 1e-4 * (s.ps - k); s.cs -= v
+            s.w["fusdt"] -= v * 1e-4 * k * s.ffee
+        s.book[o["externalOid"]] = v; s.log.append((o["symbol"], side, v)); return dict(success=True, code=0, data=dict(orderId="1"))
+    def move(s, q):
+        k = q["asset"].lower(); n = float(q["amount"]); a, b = (k, "f" + k) if q["fromAccountType"] == "SPOT" else ("f" + k, k); assert {q["fromAccountType"], q["toAccountType"]} == {"SPOT", "FUTURES"}
+        if n > (s.w[a] if a == k else s.state()["a" + k[0]]) + 1e-9: return 400, dict(code=10101, msg="Insufficient balance")
+        s.change(); s.w[a] -= n; s.w[b] += n; s.log.append(("move", a, n)); return 200, [dict(tranId="1")]
+
+class H(BaseHTTPRequestHandler):
+    f = None
+    def log_message(s, *a): pass
+    def out(s, x, code=200): b = json.dumps(x).encode(); s.send_response(code); s.end_headers(); s.wfile.write(b)
+    def do_GET(s): s.go("GET", "")
+    def do_POST(s): s.go("POST", s.rfile.read(int(s.headers["Content-Length"] or 0)).decode())
+    def act(s, go):
+        """An order or transfer, which can be lost on the way there or on the way back."""
+        f = H.f
+        if f.drop: f.drop -= 1; return s.out({}, 504)
+        c, r = go()
+        if f.lose: f.lose -= 1; return s.out({}, 504)
+        s.out(r, c)
+    def go(s, m, body):
+        f, u = H.f, urlparse(s.path); bid, ask = f.px(); ok = lambda d: s.out(dict(success=True, code=0, data=d)); no = lambda c, t: s.out(dict(success=False, code=c, message=t))
+        if f.err: return s.out(f.err[1], f.err[0])
+        if u.path.startswith("/api/v3/"):
+            p = u.path[8:]
+            if p == "ticker/bookTicker": return s.out(dict(symbol="BTCUSDT", bidPrice=f"{bid:.2f}", askPrice=f"{ask + .005:.2f}"))
+            raw, sign = u.query.rsplit("&signature=", 1); q = {k: v[0] for k, v in parse_qs(raw).items()}
+            if s.headers["X-MEXC-APIKEY"] != KEY: return s.out(dict(code=10072, msg="Api key info invalid"), 400)
+            if hmac.new(SECRET.encode(), raw.encode(), hashlib.sha256).hexdigest() != sign: return s.out(dict(code=700002, msg="Signature for this request is not valid."), 400)
+            assert abs(f.clock.time() * 1000 - int(q["timestamp"])) < 2e4 and int(q["recvWindow"]) <= 60000
+            if p == "account": x = f.shown(); return s.out(dict(canTrade=True, balances=[dict(asset="USDT", free=f"{x['usdt']:.8f}", locked="0"), dict(asset="BTC", free=f"{x['btc']:.8f}", locked="0"), dict(asset="MX", free="1", locked="0")]))
+            if p == "order/test": return s.out({})
+            if p == "order" and m == "POST": return s.act(lambda: (400, dict(code=f.refuse, msg="refused")) if f.refuse else f.spot(q))
+            if p == "order":
+                if f.blind or q["origClientOrderId"] not in f.book: f.blind = max(0, f.blind - 1); return s.out(dict(code=-2013, msg="Order does not exist."), 400)
+                n = f.book[q["origClientOrderId"]]; return s.out(dict(symbol="BTCUSDT", executedQty=str(n), status="FILLED" if f.fill == 1 else "PARTIALLY_CANCELED"))
+            if p == "capital/transfer": return s.act(lambda: f.move(q))
+            return s.out({}, 404)
+        p = u.path.replace("/api/v1/", "")
+        if p.startswith("private/"):
+            t = s.headers["Request-Time"]
+            if s.headers["ApiKey"] != KEY or s.headers["Signature"] != hmac.new(SECRET.encode(), (KEY + t + (body or u.query)).encode(), hashlib.sha256).hexdigest(): return no(602, "signature")
+            p = p[8:]
+        sym = (parse_qs(u.query).get("symbol") or [""])[0]
+        if p == "contract/ping": return ok(int(f.clock.time() * 1000))
+        if p == "contract/detail": return ok(dict(symbol=sym, state=0, contractSize=100 if sym == "BTC_USD" else .0001, minVol=1, volUnit=1, priceUnit=.1, apiAllowed=True))
+        if p == "contract/ticker": return ok(dict(symbol=sym, bid1=round(bid, 1), ask1=round(ask + .05, 1), fairPrice=f.price, lastPrice=f.price))
+        if p == "contract/funding_rate/history": return ok(dict(resultList=[]))
+        if p == "contract/kline/BTC_USDT":
+            a, z = (int(parse_qs(u.query)[k][0]) for k in ("start", "end")); T = range(a, z + 1, 3600); return ok(dict(time=list(T), close=[f.days[min((t - a) // 86400, 49)] for t in T]))
+        if p == "position/position_mode": return ok(f.mode)
+        if p == "order/list/open_orders": return ok([])
+        if p == "account/assets": x = f.shown(); return ok([dict(currency="USDT", equity=x["eu"], availableBalance=x["au"]), dict(currency="BTC", equity=x["eb"], availableBalance=x["ab"])])
+        if p == "position/open_positions": x = f.shown(); return ok([dict(symbol=n, positionType=w, openType=2, state=1, holdVol=x[k]) for n, w, k in (("BTC_USD", 1, "ci"), ("BTC_USDT", 2, "cs")) if x[k]] + f.other)
+        if p.startswith("order/external/"): v = f.book.get(p.split("/")[-1]); return ok(dict(state=3, dealVol=v)) if v is not None else no(2040, "order not exist")
+        if p == "order/create": return s.act(lambda: (200, f.future(json.loads(body))))
+        s.out({}, 404)
+
+def page(price, own=True, half=False, short=False, extra=False, day="2026-12-31", votes=None): return dict(as_of=day, price=price, compass=dict(as_of=votes or day), position=dict(owns=own), trim=dict(now={"x": 1} if half else None), short=dict(now={"x": 1} if short else None), extra=dict(on=extra))
+NOW = datetime(2027, 1, 1, 1, tzinfo=timezone.utc)
+
+class T(unittest.TestCase):
+    @classmethod
+    def setUpClass(c): c.v = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=c.v.serve_forever, daemon=True).start(); c.url = f"http://127.0.0.1:{c.v.server_port}"
+    @classmethod
+    def tearDownClass(c): c.v.shutdown()
+    def setUp(s):
+        s.keep = B.HERE, B.say, B.tell, B.time, L.time, B.where; B.HERE = tempfile.mkdtemp(); s.c = Clock(); s.told = []; B.say = lambda t: None; B.tell = s.told.append; B.time = L.time = s.c; B.where = lambda: "AU"; s.f = H.f = Fake(clock=s.c); s.ex = L.Real(KEY, SECRET, s.url); s.st = {}
+    def tearDown(s): shutil.rmtree(B.HERE); B.HERE, B.say, B.tell, B.time, L.time, B.where = s.keep
+    def go(s, version="long15", now=NOW, **k): L.check(s.ex, s.st, now, lambda: B.write("state.json", s.st), version, None, lambda: page(s.f.price, day=(now - timedelta(days=1)).strftime("%Y-%m-%d"), **k))
+    def share(s): x = s.f.state(); return (x["btc"] + x["eb"]) * s.f.price / s.f.total(), x["ci"] * 100 / s.f.total(), x["cs"] * 1e-4 * s.f.price / s.f.total()
+    def test_a_whole_cycle(s):
+        s.go(); s.assertGreater(s.share()[0], .994); n = len(s.f.log); s.go(); s.assertEqual(len(s.f.log), n); s.assertEqual((s.f.ci, s.f.cs), (0, 0))      # the same answer twice does nothing
+        s.go(extra=True); s.assertEqual(s.f.ci, 4); s.assertGreater(s.f.w["fbtc"], .0198); s.f.price = 60000.0; s.go(extra=True); s.assertEqual(s.f.ci, 4); before = s.f.total()      # half of $999, in $100 steps, and never resized
+        s.go(); s.assertEqual(s.f.ci, 0); s.assertAlmostEqual(s.f.total(), before, delta=1); s.assertAlmostEqual(s.f.total(), 1000 * 1.2 + 400 * .2, delta=3)      # the extra earned its share
+        s.go(half=True); s.assertAlmostEqual(s.share()[0], .5, delta=.005); s.f.price = 50000.0; s.go(half=True); s.go(); s.assertGreater(s.share()[0], .994)
+        s.go(own=False); s.assertLess(s.share()[0], .005); s.assertEqual(s.f.w["fbtc"] < 1e-4, True); s.go(own=False, short=True); s.assertAlmostEqual(s.share()[2], .25, delta=.01); v = s.f.total(); s.f.price = 25000.0; s.assertAlmostEqual(s.f.total() / v, 1.125, delta=.003)
+        s.go(own=False, short=True); s.go(); s.assertEqual(s.f.cs, 0); s.assertGreater(s.share()[0], .994); s.assertLess(s.f.w["fusdt"], 1.01)      # the next cycle: the short is closed and everything is Bitcoin again
+    def test_the_normal_version_never_borrows(s):
+        s.go("long", extra=True); s.assertGreater(s.share()[0], .994); s.assertFalse([x for x in s.f.log if x[0] in ("BTC_USD", "BTC_USDT", "move")])
+    def test_it_does_not_join_an_extra_or_a_short_halfway(s):
+        s.go(extra=True); s.assertEqual(s.f.ci, 0); s.go(extra=True); s.assertEqual(s.f.ci, 0); s.go(); s.go(extra=True); s.assertEqual(s.f.ci, 4); s.f = H.f = Fake(clock=s.c); s.st = {}; s.go(own=False, short=True); s.assertEqual((s.f.cs, s.f.log), (0, []))
+    def test_new_money_is_invested_while_it_holds(s):
+        s.go(); s.f.w["usdt"] += 500; s.go(); s.assertGreater(s.share()[0], .994); s.go(half=True); c = s.f.w["usdt"]; s.f.w["usdt"] += 300; s.go(half=True); s.assertAlmostEqual(s.f.w["usdt"], c + 300, places=3)      # with half sold, new money waits too
+        s.go(own=False); s.f.w["usdt"] += 100; n = len(s.f.log); s.go(own=False); s.assertEqual(len(s.f.log), n)
+    def test_partly_filled_lost_and_slow(s):
+        for kw in (dict(fill=.6), dict(lose=1), dict(drop=1), dict(lag=9), dict(blind=60), dict(lag=5, lose=2), dict(fill=.5, lag=4)):
+            with s.subTest(kw):
+                s.f = H.f = Fake(clock=s.c); s.st = {}; s.f.__dict__.update(kw)
+                for w in (dict(), dict(extra=True), dict(half=True), dict(own=False), dict(own=False, short=True), dict()):
+                    for _ in range(12):
+                        try: s.go(**w)
+                        except B.Stop: s.c.sleep(130); continue
+                        if not s.st["pending"]: break
+                    x = s.share(); s.assertFalse(s.st["pending"], (kw, w)); s.assertAlmostEqual(x[0], 0 if w.get("own") is False else .5 if w.get("half") else 1, delta=.012); s.assertEqual(bool(s.f.ci), bool(w.get("extra"))); s.assertLessEqual(x[1], .505); s.assertEqual(bool(s.f.cs), bool(w.get("short"))); s.assertLess(x[2], .256)
+    def test_things_a_person_must_look_at(s):
+        s.go(); s.go(extra=True); s.f.ci = 0; s.assertRaisesRegex(B.Halt, "by hand or liquidated", s.go, extra=True)
+        s.f = H.f = Fake(clock=s.c); s.st = {}; s.go(); s.f.w["btc"] /= 2; s.assertRaisesRegex(B.Halt, "left the account", s.go)
+        s.f = H.f = Fake(clock=s.c); s.st = {}; s.f.other = [dict(symbol="ETH_USDT", positionType=1, openType=2, state=1, holdVol=1)]; s.assertRaisesRegex(B.Halt, "another trade", s.go)
+        s.f = H.f = Fake(usdt=30, clock=s.c); s.st = {}; s.assertRaisesRegex(B.Halt, "needs", s.go, "long"); s.f = H.f = Fake(clock=s.c); s.st = {}; s.go("long"); s.assertRaisesRegex(B.Halt, "version", s.go, "long15")
+    def test_bad_pages_change_nothing(s):
+        s.go(); n = len(s.f.log); P = page(50000.0); bad = [dict(P, as_of="2026-12-30"), dict(P, price=90000.0), dict(P, compass=dict(as_of="2026-12-28")), dict(P, position=dict(owns=None)), dict(P, position={}), {}, [], dict(P, price=0)]
+        for x in bad:
+            with s.assertRaises(B.Stop): L.check(s.ex, s.st, NOW, lambda: None, "long15", None, lambda: x)
+        s.assertEqual(len(s.f.log), n)
+    def test_refusals_and_a_wrong_secret(s):
+        s.f.refuse = 10101; s.assertRaisesRegex(B.Stop, "not enough money", s.go); s.assertIsNone(s.st["last"]); s.f.refuse = None; s.go(); s.assertGreater(s.share()[0], .994); s.ex.secret = "x"; s.assertRaisesRegex(B.Refused, "secret key", s.go)
+        s.f.err = (429, dict(code=429, msg="Too Many Requests")); s.assertRaises(B.Stop, s.go); s.f.err = (503, {}); s.assertRaises(B.Stop, s.go); s.f.err = (403, {}); s.assertRaises(B.Halt, s.go)
+    def test_the_emergency_exit_only_takes_the_extra_off(s):
+        s.go(); s.go(extra=True); late = NOW.replace(hour=7); dead = lambda: (_ for _ in ()).throw(B.Stop("down")); run = lambda t: L.check(s.ex, s.st, t, lambda: None, "long15", None, dead); s.f.days = [50000.0] * 50
+        s.assertRaises(B.Stop, run, late); s.f.days = [50000.0] * 49 + [48000.0]; s.assertRaises(B.Stop, run, NOW); s.assertEqual(s.f.ci, 4); run(late); s.assertEqual(s.f.ci, 0); s.assertGreater(s.share()[0], .994); s.assertIn("Emergency exit", s.told[-1])
+        s.go(extra=True); s.assertEqual(s.f.ci, 0); s.go(); s.go(extra=True); s.assertEqual(s.f.ci, 4)
+    def test_the_order_test_and_pretend_money(s):
+        for v in L.NAMES: s.f = H.f = Fake(clock=s.c); s.ex = L.Real(KEY, SECRET, s.url); c = L.order_test(s.ex, v); s.assertTrue(0 < c < 1, c); s.assertAlmostEqual(s.f.total(), 1000 - c, delta=.02); s.assertEqual((s.f.ci, s.f.cs), (0, 0)); s.assertGreater(s.f.w["usdt"], 994)
+        ex = s.ex = L.Pretend(1000, s.url); s.st = {}
+        for w in (dict(), dict(extra=True), dict(half=True), dict(own=False), dict(own=False, short=True), dict()): s.go(**w); s.assertFalse(s.st["pending"])
+        A = ex.look(); s.assertAlmostEqual(L.usd(A, 50000), 1000, delta=8); s.assertEqual((A["ci"], A["cs"]), (0, 0)); s.assertFalse(any(v < -1e-9 for v in A.values()))
+    def test_the_daily_message(s):
+        out = []; keep = B.phone; B.phone = lambda t, *a, **k: out.append(t) or True; B.write("settings.json", dict(L.SETTINGS, phone_alerts="x", version="long15"))
+        try:
+            s.go(); L.report(s.st, now=NOW); L.report(s.st, now=NOW); s.assertEqual(out, ["Daily check. Done: it is now all in Bitcoin, and the account shows it."]); d = NOW + timedelta(days=1); s.go(now=d); L.report(s.st, now=d); s.assertIn("Nothing to do: it stays all in Bitcoin", out[-1]); d += timedelta(days=1)
+            L.report(s.st, "late", now=d); s.assertEqual(len(out), 2); L.report(s.st, "late", now=d.replace(hour=5)); s.assertIn("nothing was done yet: late", out[-1]); s.st["pending"] = True; L.report(s.st, "no", now=d + timedelta(days=1)); s.assertIn("wants to change", out[-1]); s.assertFalse([x for x in out if "$" in x])
+        finally: B.phone = keep
+    def test_commands(s):
+        api, get = B.API, L.signal; os.environ.pop("MEXC_KEY", None); B.API = s.url; L.Real.__init__.__defaults__ = L.Pretend.__init__.__defaults__ = B.Market.__init__.__defaults__ = B.Real.__init__.__defaults__ = (s.url,); L.signal = lambda now, v, g=None: get(now, v, lambda: page(s.f.price, day=(now - timedelta(days=1)).strftime("%Y-%m-%d"))); said = []; B.say = said.append; s.f.days = [50000.0] * 50; import builtins; ask = builtins.input
+        try:
+            B.write("settings.json", dict(L.SETTINGS, version="long15", real_money="yes", country_i_am_in="Australia", start_money=1000)); B.write("keys.json", dict(key=KEY, secret=SECRET)); s.assertTrue(L.checklist(), said); s.assertEqual(s.f.log, [])
+            builtins.input = lambda q="": "TEST"; s.assertTrue(L.main("test")); L.main("run"); s.assertGreater(s.share()[0], .99); s.assertIn("REAL account", said[-1]); L.main("status"); s.assertIn("REAL", said[-1]); s.assertRaises(B.Halt, L.main, "test")
+            builtins.input = lambda q="": "no"; n = len(s.f.log); L.main("close"); s.assertEqual(len(s.f.log), n); builtins.input = lambda q="": "CLOSE"; L.main("close"); s.assertLess(s.share()[0], .005); n = len(s.f.log); L.main("run"); s.assertEqual(len(s.f.log), n); L.main("resume"); L.main("run"); s.assertGreater(s.share()[0], .99)
+            c = L.settings(); c["country_i_am_in"] = "Canada"; B.write("settings.json", c); s.assertRaises(B.Halt, L.account)
+        finally: B.API, L.signal, builtins.input = api, get, ask; L.Real.__init__.__defaults__ = L.Pretend.__init__.__defaults__ = B.Market.__init__.__defaults__ = B.Real.__init__.__defaults__ = (api,)
+    def test_every_past_cycle_lands_on_the_plan(s):
+        """Each change the plan ever made since 2011, sent through the bot at the closing prices, against the plan's own curves."""
+        from engine import plan, validate as V
+        import pandas as pd
+        c, votes, up, *_ = plan.load(); own, *_ = plan.simulate(c, votes, up); full = V.load().close; sh, cur, *_ = plan.simulate_short(c, own, full.rolling(plan.SHORT_AVERAGE).mean()); tm, hf, *_ = plan.simulate_trim(c, own, full, plan.heat(full).reindex(c.index).hot); sh += [cur] if cur else []; tm += [hf] if hf else []
+        n = len(c); HF, S, off = (np.zeros(n, bool) for _ in range(3))
+        for q in tm: HF[q["i"]:q.get("end", n)] = True
+        for q in sh: S[q["i"]:q.get("end", n)] = True
+        base = plan.curve(c, own) * plan.short_factor(c, sh).cumprod() * plan.trim_factor(c, tm).cumprod(); held, _ = plan.simulate_extra(c, own, HF, full.rolling(plan.EXTRA_AVERAGE).mean()); O = own.values > 0
+        for v, curve in (("long", base), ("long15", plan.extra_growth(c, base, held))):
+            s.f = H.f = Fake(usdt=1e6, price=float(c.iloc[0]), clock=s.c); s.f.fee = V.COST; s.f.ffee = V.COST; s.f.spread = 1e-7; s.ex = L.Real(KEY, SECRET, s.url); s.st = {}; last = None; worst = 0.0; z = None; keep = L.signal
+            a = c.index.get_loc(pd.Timestamp("2014-10-01")); b0 = None                                       # before that a $100 contract and a cent are too coarse for these prices
+            for i in range(a, n):
+                w = dict(own=bool(O[i]), half=bool(HF[i]), short=bool(S[i] and not O[i]), extra=bool(held[i] and v == "long15")); s.f.price = float(c.iloc[i])
+                if s.f.ci: s.f.w["fbtc"] -= s.f.ci * 100 / s.f.price * plan.EXTRA_YEARLY_COST / 365.25
+                if s.f.cs: s.f.w["fusdt"] -= s.f.cs * 1e-4 * s.f.price * plan.SHORT_YEARLY_COST / 365.25
+                if w != last:
+                    t = (c.index[i] + pd.Timedelta(days=1, hours=1)).to_pydatetime().replace(tzinfo=timezone.utc); s.go(v, now=t, **w); last = w; s.assertFalse(s.st["pending"])
+                if b0 is None: b0 = s.f.total() / float(curve.iloc[i]); continue
+                worst = max(worst, abs(s.f.total() / float(curve.iloc[i]) / b0 - 1))
+            print(v, "largest gap to the plan's own curve", round(worst * 100, 1), "%, end", round((s.f.total() / float(curve.iloc[-1]) / b0 - 1) * 100, 1), "%, orders", len(s.f.log)); s.assertLess(worst, .06 if v == "long15" else .03)
+
+if __name__ == "__main__": unittest.main()

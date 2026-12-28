@@ -25,6 +25,14 @@ class Practice(unittest.TestCase):
     def test_the_emergency_average_is_checked(s):
         kind = made_up(s.px); kind[1].closes = lambda o, now, days: [50000.0] * days; s.go2 = lambda **k: P.run(s.now, {**dict(as_of="2027-01-04", side=0, price=50000.0, ready=True, sizes=dict(rows=[dict(times=3, now=0)])), **k}, kind)
         s.assertIsNone(s.go2()["average"]); s.assertFalse(s.go2(average=52000.0)["average"]["average_ok"]); s.assertTrue(s.go2(average=50050.0)["average"]["average_ok"])
+    def test_the_long_term_bots(s):
+        class M(P.L.Pretend):
+            def spot(o): return s.px[0] - .05, s.px[0] + .05
+            def futures(o, sym): return dict(size=100.0 if sym == P.L.COIN else .0001, tick=.1, bid=s.px[0] - .05, ask=s.px[0] + .05)
+            def funds(o, sym, after): return []
+        def go(own=True, half=False, short=False, extra=False, **k): d = (s.now - timedelta(days=1)).strftime("%Y-%m-%d"); o = P.run_long(s.now, {**dict(as_of=d, price=s.px[0], compass=dict(as_of=d), position=dict(owns=own), trim=dict(now={"x": 1} if half else None), short=dict(now={"x": 1} if short else None), extra=dict(on=extra)), **k}, M); s.now += timedelta(days=1); return o["bots"]
+        o = go(); s.assertTrue(all(b["drill"]["ok"] for b in o.values()), o); s.assertAlmostEqual(o["long"]["value"], 999.5, delta=.3); o = go(extra=True); s.assertEqual((o["long15"]["extra"], o["long"]["extra"]), (4, 0)); s.px[0] *= 1.2; o = go(extra=True); s.assertAlmostEqual(o["long"]["value"], 1199.4, delta=1); s.assertAlmostEqual(o["long15"]["value"], 1279, delta=2)
+        o = go(price=0); s.assertIn("make sense", o["long"]["problem"]); s.assertEqual(len(o["long"]["log"]), 3); o = go(own=False); s.assertIsNone(o["long"]["problem"]); s.assertEqual(o["long15"]["extra"], 0); json.dumps(o, allow_nan=False)
     def test_no_keys_in_the_repository(s):
         r = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); s.assertEqual([f for d, _, F in os.walk(r) for f in F if f == "keys.json"], [])
 

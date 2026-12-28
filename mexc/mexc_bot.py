@@ -47,15 +47,16 @@ def phone(t, end="", method="POST", **headers):
     """One message to the phone, if that was set up. True when it was sent."""
     topic = str((read("settings.json") or {}).get("phone_alerts") or "")
     if not topic: return False
-    try: urllib.request.urlopen(urllib.request.Request(f"{PHONE}/{urllib.parse.quote(topic)}{end}", data=t.encode() if t else None, method=method, headers={"Title": "Bitcoin bot", **headers}), timeout=10).close(); return True
+    try: urllib.request.urlopen(urllib.request.Request(f"{PHONE}/{urllib.parse.quote(topic)}{end}", data=t.encode() if t else None, method=method, headers={"Title": str((read("settings.json") or {}).get("name") or "Swing bot, 3x"), **headers}), timeout=10).close(); return True
     except Exception as e: say(f"(the phone message could not be sent: {str(e)[:60]})"); return False
 def tell(t):
     """Says it, and sends it to the phone if that was set up. Never an amount of money, because the message goes through a free public service."""
     say(t); phone(t)
+def quiet_id(): return "/still-running" + "".join(c for c in str((read("settings.json") or {}).get("version") or "") if c.isalnum())     # every bot has its own warning, so one that runs cannot hide one that does not
 def alive(last):
     """Leaves a warning with the message service that goes out in 3 hours, and pushes it back every half hour. If this computer goes silent, nothing pushes it back."""
     if time.time() - last < BEAT: return last
-    return time.time() if phone("The bot's computer has been silent for 3 hours. It may be off, asleep or offline. An open trade is not being watched.", "/still-running", In=SILENT) else last
+    return time.time() if phone("The bot's computer has been silent for 3 hours. It may be off, asleep or offline. An open trade is not being watched.", quiet_id(), In=SILENT) else last
 def trouble(why, now=None):
     """A check that did not work. The phone is told after LATE hours without a good one, and then once a day."""
     t = time.time() if now is None else now; a = read("alive.json", {}); a.setdefault("ok", t)
@@ -455,9 +456,9 @@ def main(a):
         try:
             while True: once(); last = alive(last); time.sleep(900)
         except KeyboardInterrupt:
-            phone("", "/still-running", "DELETE"); say("Stopped by you. Nothing watches the trade until it is started again.")
+            phone("", quiet_id(), "DELETE"); say("Stopped by you. Nothing watches the trade until it is started again.")
     elif a == "setup": setup()
-    elif a == "quiet": phone("", "/still-running", "DELETE")            # stopped on purpose, so no warning that it went silent
+    elif a == "quiet": phone("", quiet_id(), "DELETE")            # stopped on purpose, so no warning that it went silent
     elif a == "test":
         ex, name, _ = account()
         if ex.real and input("This sends four REAL orders of about $10 or less each, and costs a few cents. Type TEST to go on: ").strip() != "TEST": return False

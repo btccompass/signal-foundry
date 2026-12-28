@@ -29,3 +29,15 @@ head -c 9000 mexc/mexc_bot.py > /tmp/bad.py; before=$(sha256sum "$HOME/mexc-bot/
 # stopped on purpose: no false warning
 bot stop; ! systemctl is-active mexc-bot; ! curl -fsS "https://ntfy.sh/$topic/json?poll=1&scheduled=1" | grep '"event":"message"' | grep "silent for 3 hours" || echo "warning still listed"
 bot start; systemctl is-active mexc-bot; bot address | grep -E '^[0-9.]+$' >/dev/null; bot
+# the two long-term bots, beside the swing bot, each in its own folder
+for v in long15 long; do
+  printf 'pretend\n1000\n' | bot $v setup | tee /tmp/$v.txt; grep -q "A test message was sent" /tmp/$v.txt; grep -q "The bot is running" /tmp/$v.txt
+  test "$(stat -c %a "$HOME/bot-$v")" = 700; grep -q "$topic" "$HOME/bot-$v/settings.json"
+done
+sleep 60; for v in long15 long; do bot $v log | tee /tmp/$v.log; grep -q "Pretend account" /tmp/$v.log; systemctl is-active "long-bot@bot-$v"; done
+bot long15 check | tee /tmp/check.txt; grep -q "OK    Contract for the extra half" /tmp/check.txt; grep -q "OK    Today's answer from the page" /tmp/check.txt; ! grep -q STOP /tmp/check.txt
+# a wrong key is refused in plain words, on both sides of MEXC
+{ for x in real Australia abc def; do sleep 5; echo "$x"; done; sleep 30; echo no; sleep 5; } | script -qec "bot long setup" /dev/null | tee /tmp/realh.txt || true
+grep -q "STOP  The key works for spot" /tmp/realh.txt; grep -q "STOP  The key works for futures: 402" /tmp/realh.txt; grep -q "Real money stays off" /tmp/realh.txt; grep "works for" /tmp/realh.txt
+pid=$(systemctl show -p MainPID --value long-bot@bot-long15); sudo kill -9 "$pid"; bash mexc/install.sh | tee /tmp/up.txt; grep -q "running again: long15" /tmp/up.txt; sleep 5; bot all; free -m
+for u in mexc-bot long-bot@bot-long15 long-bot@bot-long; do systemctl is-active $u; systemctl is-enabled $u; done
