@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-28 05:24 UTC",
+ "updated": "2026-12-28 07:36 UTC",
  "as_of": "2026-12-27",
- "lead": "Bitcoin is cheap and may be near its low, but money is still tight.",
+ "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
- "money": 0,
+ "money": 1,
  "where": [
   "Bitcoin closed at $49,282 on 27 December 2026. That is 0% on the day, +6% on the week and -18% on the month.",
   "It is 61% below its record close of $124,824, and 14% above the lowest close since then, $43,079 on 5 December 2026.",
-  "The plan says: Buy. 12 of the 17 indicators say cheap."
+  "The main plan says: Stay in cash. The cycle plan says: Buy. 12 of the 17 indicators say cheap."
  ],
  "conditions": [
-  "6 of the 19 checks help Bitcoin, 8 hurt it and 5 are mixed or background.",
-  "Money is tight: the dollar is strong and central bank money is shrinking. It has been this way since 20 September 2026.",
+  "7 of the 20 checks help Bitcoin, 8 hurt it and 5 are mixed or background.",
+  "Money is mixed: one of the four money checks helps, as of Sunday 27 December 2026.",
   "Bitcoin is cheap, but the trend is still down."
  ],
  "counts": {
-  "good": 6,
+  "good": 7,
   "bad": 8,
   "mixed": 5
  },
@@ -54,7 +54,7 @@
      "name": "Central bank money",
      "now": "$16.0 trillion",
      "side": "bad",
-     "text": "The money put out by the US, European and Japanese central banks is down from $16.4 trillion three months ago. It started rising near each of the last three lows."
+     "text": "The money put out by the US, European and Japanese central banks is down from $16.7 trillion three months ago. It started rising near each of the last three lows."
     },
     {
      "key": "conditions",
@@ -64,8 +64,15 @@
      "text": "The Chicago Fed's index of how easy it is to borrow and raise money has tightened over three months."
     },
     {
+     "key": "two_year",
+     "name": "2-year US interest rate",
+     "now": "4.85%",
+     "side": "good",
+     "text": "It was 4.87% three months ago. A falling rate has helped Bitcoin."
+    },
+    {
      "key": "rates",
-     "name": "US interest rates",
+     "name": "What markets expect of the Fed",
      "now": "Rises expected",
      "side": "mixed",
      "text": "The 2-year yield is 4.85% and the Fed's rate is 4.14%. The next Fed decision is on 27 January 2027. Cowen thinks Bitcoin tops when most people expect cuts, and bottoms when most expect rises."
@@ -132,7 +139,7 @@
      "name": "Our 17 indicators",
      "now": "12 say cheap",
      "side": "good",
-     "text": "0 say expensive. The plan buys at 10 or more cheap."
+     "text": "0 say expensive. The cycle plan buys at 10 or more cheap."
     },
     {
      "key": "mvrv",
@@ -192,13 +199,23 @@
  "looking": [
   {
    "done": false,
+   "what": "A daily close above $55,611",
+   "why": "The 50-day average, where the main plan can go long. The price is 11% below it."
+  },
+  {
+   "done": true,
+   "what": "At least one money check that helps",
+   "why": "1 of 4 now. The main plan needs one to go long, and none to go short."
+  },
+  {
+   "done": false,
    "what": "The low at $43,079 to hold for 40 days",
    "why": "It has held for 22. A daily close below it means the low is not in."
   },
   {
    "done": false,
    "what": "The dollar under its 20-week average",
-   "why": "It needs to fall about 3.6% from here. After the last three lows this was a better time to buy than the plan's first signal."
+   "why": "It needs to fall about 3.6% from here. After the last three lows this was a better time to buy than the cycle plan's first signal."
   },
   {
    "done": false,
@@ -223,14 +240,14 @@
   },
   {
    "date": "2029-10-01",
-   "what": "The plan's selling season starts"
+   "what": "The cycle plan's selling season starts"
   }
  ],
  "going": [
   {
    "span": "Next three months",
-   "view": "Choppy, and it could test the low again",
-   "why": "In past times like this, the typical result three months later was -8%, and Bitcoin was higher 40% of the time. After its 4 earlier buys the price fell another 29% to 50%, which this time would mean about $23,000 to $32,000."
+   "view": "Building a base",
+   "why": "Since 2019, with this much help from money, the typical result three months later was +2%, and Bitcoin was higher 53% of the time. After the cycle plan's 4 earlier buys the price fell another 29% to 50%, which this time would mean about $23,000 to $32,000."
   },
   {
    "span": "The year 2027",
@@ -254,6 +271,7 @@
   "dollar": "bad",
   "global": "bad",
   "conditions": "bad",
+  "two_year": "good",
   "rates": "mixed",
   "stocks": "bad",
   "economy": "good",
