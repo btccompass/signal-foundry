@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 21:16 UTC",
+ "updated": "2026-12-28 22:17 UTC",
  "as_of": "2026-12-27",
  "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
@@ -10,13 +10,13 @@
   "The main plan says: Stay in cash. The cycle plan says: Buy. 12 of the 17 indicators say cheap."
  ],
  "conditions": [
-  "7 of the 20 checks help Bitcoin, 8 hurt it and 5 are mixed or background.",
+  "8 of the 20 checks help Bitcoin, 7 hurt it and 5 are mixed or background.",
   "Money is mixed: one of the four money checks helps, as of Sunday 27 December 2026.",
   "Bitcoin is cheap, but the trend is still down."
  ],
  "counts": {
-  "good": 7,
-  "bad": 8,
+  "good": 8,
+  "bad": 7,
   "mixed": 5
  },
  "questions": [
@@ -85,9 +85,9 @@
     {
      "key": "stocks",
      "name": "US stocks",
-     "now": "7,378",
-     "side": "bad",
-     "text": "The S&P 500 is below its 200-day average of 7,388, and 6% below its high. A large fall in stocks usually pulls Bitcoin down too."
+     "now": "7,431",
+     "side": "good",
+     "text": "The S&P 500 is above its 200-day average of 7,391, and 5% below its high. A large fall in stocks usually pulls Bitcoin down too."
     },
     {
      "key": "economy",
@@ -260,8 +260,9 @@
    "why": "The last four tops came late in 2013, 2017, 2021 and 2025. Gains shrink each time: 112 times from low to top, then 21, then 8. Expect less than 8 this time."
   }
  ],
- "wrong": "A daily close below $43,079 would mean the low is not in. The main danger is stocks: a fall of about 21% would take the S&P 500 to its 200-week average, and Bitcoin would probably fall with it.",
+ "wrong": "A daily close below $43,079 would mean the low is not in. The main danger is stocks: a fall of about 22% would take the S&P 500 to its 200-week average, and Bitcoin would probably fall with it.",
  "changed": [
+  "US stocks now helps. It hurt the day before.",
   "12 indicators say cheap, against 10 the day before."
  ],
  "missing": [],
@@ -273,7 +274,7 @@
   "conditions": "bad",
   "two_year": "good",
   "rates": "mixed",
-  "stocks": "bad",
+  "stocks": "good",
   "economy": "good",
   "credit": "bad",
   "band": "bad",

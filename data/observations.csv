@@ -264,3 +264,18 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-28 21:16 UTC,2026-12-28,open_interest,33932.5845,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-28 21:16 UTC,2026-12-28,dvol,61.2,62.51,,down,94,ok,Deribit,Price swings that options traders expect.
 2026-12-28 21:16 UTC,2026-12-28,stablecoins,279.0969,279.0805,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-28 22:17 UTC,2026-12-28,open_interest,33981.8461,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-28 22:17 UTC,2026-12-28,dvol,61.23,62.51,,down,95,ok,Deribit,Price swings that options traders expect.
+2026-12-28 22:17 UTC,2026-12-28,stablecoins,279.0963,279.0805,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-28 22:17 UTC,2026-12-25,fed_funds,4.14,4.14,%,flat,32,ok,FRED,The base price of money.
+2026-12-28 22:17 UTC,2026-12-24,us10y,5.04,5.03,%,up,97,ok,FRED,Benchmark borrowing cost.
+2026-12-28 22:17 UTC,2026-12-24,real10y,2.87,2.86,%,up,98,ok,FRED,The return on safe assets after inflation. Rising is a headwind for Bitcoin.
+2026-12-28 22:17 UTC,2026-12-28,curve,0.19,0.19,pp,flat,51,ok,FRED,"Below zero has often come before recessions, with long and variable lags."
+2026-12-28 22:17 UTC,2026-12-24,dollar,125.3748,125.7082,,down,89,ok,FRED,A stronger dollar tightens global financial conditions.
+2026-12-28 22:17 UTC,2026-12-23,fed_assets,6758.063,6749.679,$bn,up,44,ok,FRED,Part of the net liquidity sum.
+2026-12-28 22:17 UTC,2026-12-23,tga,872.525,924.399,$bn,down,81,ok,FRED,Cash the Treasury holds outside markets. Rising drains liquidity.
+2026-12-28 22:17 UTC,2026-12-24,us2y,4.85,4.86,%,down,87,ok,FRED,
+2026-12-28 22:17 UTC,2026-12-24,eurusd,1.0711,1.0673,,up,18,ok,FRED,
+2026-12-28 22:17 UTC,2026-12-24,usdjpy,161.83,161.89,,down,98,ok,FRED,
+2026-12-28 22:17 UTC,2026-12-24,sp500,7430.93,7378.44,,up,89,ok,FRED,Risk appetite in the largest market.
+2026-12-28 22:17 UTC,2026-12-28,net_liquidity,5884.688,5884.688,$bn,flat,32,ok,"FRED, computed here",Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets.
