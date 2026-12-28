@@ -93,6 +93,18 @@ class Plan(unittest.TestCase):
     def test_calendar(self):
         f = lambda s: plan.season(pd.Timestamp(s)); self.assertEqual([f(x) for x in ("2026-12-24", "2027-01-31", "2027-02-01", "2029-09-30", "2029-10-01", "2030-01-01")], ["bottoming", "bottoming", "climbing", "climbing", "topping", "falling"])
         self.assertEqual([plan.next_dates(pd.Timestamp(x))["selling_start"] for x in ("2026-12-24", "2029-12-31", "2030-01-01")], ["2029-10-01", "2029-10-01", "2033-10-01"])
+    def test_a_failed_indicator_keeps_its_vote(self):
+        keys = [k for _, items in plan.GROUPS for k, *_ in items]; low = {k: 0.5 for k in keys} | dict(dom=60, m2=6, nupl=-1, wma200=-5, puell=.4, ahr999=.3, spx=-30)
+        row = lambda d, v, **x: pd.Series({"date_utc": d, "value": v, "risk": 0} | low | x); nan = float("nan"); seen = {}
+        self.assertEqual(plan.with_kept(row("2026-12-28", 17), seen), (17, 0))
+        gone = dict(mvrv=nan, nupl=nan, puell=nan, dom=nan)
+        self.assertEqual(plan.with_kept(row("2026-12-29", 13, **gone), seen), (17, 0))                       # last votes kept
+        self.assertEqual(plan.with_kept(row("2027-01-11", 13, **gone), seen), (17, 0))                       # still, after 14 days
+        self.assertEqual(plan.with_kept(row("2027-01-12", 13, **gone), seen), (13, 0))                       # then they count as unknown
+        self.assertEqual(plan.with_kept(row("2027-01-13", 16, mvrv=3.0) , seen), (16, 0))                    # a real figure is never overruled
+        self.assertEqual(plan.with_kept(row("2027-01-14", 16, mvrv=nan), seen), (16, 1))                     # a sell vote is kept too
+        self.assertEqual(plan.with_kept(pd.Series({"date_utc": "2027-01-15", "value": 4, "risk": 2}), {}), (4, 2))
+
     def test_compass_votes_match_its_total(self):
         r = dict(mvrv=.950549, nupl=-.052, puell=.5976, mayer=.72, wma200=-28.3, ma2y=.5677, ahr999=.188, rsi_d=47.7, rsi_w=31.4, pi=.4929, dom=54.5, alt=42.5, cbbi=19.24, spx=-37.6, fng=15, m2=5.87, dxy=1.0229)
         v = [x["vote"] for g in plan.indicators(r) for x in g["items"]]; self.assertEqual((v.count("cheap"), v.count("neutral"), v.count("risky")), (12, 5, 0))

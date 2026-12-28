@@ -22,6 +22,7 @@ from .collect import ROOT, get
 
 COMPASS = "https://raw.githubusercontent.com/btccompass/btccompass.github.io/main/signal_history.csv"
 BUY_VOTES, SELL_VOTES = 10, 5
+KEEP_DAYS = 14          # a failed indicator keeps its last vote this long
 RECORD_START = "2026-12-24"
 SHORT_AVERAGE, SHORT_SHARE, SHORT_STOP, SHORT_YEARLY_COST = 100, .25, .20, .05
 HOT = dict(over_200d=1.8, weekly_rsi=75, rise_90d_pct=50); HOT_DAYS = 45
@@ -32,10 +33,23 @@ def update_compass():
     """BTC Compass writes each row just after midnight UTC, so a row describes the day before its date."""
     p = f"{ROOT}/data/history/compass.csv"; d = pd.read_csv(p, dtype={"date": str}).set_index("date")
     live = pd.read_csv(io.StringIO(get(COMPASS).text), dtype={"date_utc": str}).drop_duplicates("date_utc", keep="last")
+    live = live.sort_values("date_utc"); seen = {}
     for _, r in live.iterrows():
-        day = str((pd.Timestamp(r["date_utc"]) - pd.Timedelta(days=1)).date())
-        if day not in d.index: d.loc[day] = [int(r["value"]), int(r["risk"]), "live"]
+        day = str((pd.Timestamp(r["date_utc"]) - pd.Timedelta(days=1)).date()); votes = with_kept(r, seen)
+        if day not in d.index: d.loc[day] = [*votes, "live"]
     d.sort_index().to_csv(p); return "ok"
+
+def with_kept(r, seen):
+    """The day's buy and sell votes. An indicator that could not be read keeps its last vote for up to KEEP_DAYS days. Without this, a few
+    failed sources could end the green colour, which is what stops shorts while Bitcoin is cheap. `seen` holds each one's last figure."""
+    t = pd.Timestamp(r["date_utc"]); old = {}
+    for _, items in GROUPS:
+        for k, *_ in items:
+            if k not in r.index: continue
+            if pd.notna(r[k]): seen[k] = (t, r[k])
+            elif k in seen and (t - seen[k][0]).days <= KEEP_DAYS: old[k] = seen[k][1]
+    kept = [i["vote"] for g in indicators(old) for i in g["items"]] if old else []
+    return int(r["value"]) + kept.count("cheap"), int(r["risk"]) + kept.count("risky")
 
 def season(t):
     """Four-year calendar. 'midterm' is the US election cycle; lows have clustered Nov to Jan, tops Oct to Dec."""
