@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 15:25 UTC",
+ "updated": "2026-12-28 16:29 UTC",
  "as_of": "2026-12-27",
  "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
@@ -99,9 +99,9 @@
     {
      "key": "credit",
      "name": "Company debt stress",
-     "now": "3.55 points",
+     "now": "3.53 points",
      "side": "bad",
-     "text": "Risky companies pay this much more than the US government to borrow. It was 2.73 three months ago."
+     "text": "Risky companies pay this much more than the US government to borrow. It was 2.80 three months ago."
     }
    ]
   },
