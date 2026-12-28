@@ -122,6 +122,25 @@ def bounce(d, full):
     if on: T.append((at, None, None))
     return pd.Series(out, d.index), T, armed, (stop if on else None)
 
+def tuned(d, full, times=1.0):
+    """The tuned plan, on test: the main plan's own trades, with three changes. A long is only ever cut, never added to; the bounce buy is
+    included; and `times` makes every main plan trade bigger (shorts by 1.5 at most), up to 2x. Chosen on 28 December 2026 from 256 versions."""
+    b = bounce(d, full)[0].values; s = d["size"].values; v = d.vol.values; out = np.zeros(len(d)); k = 0.0; own = 0
+    for i in range(len(d)):
+        side = int(np.sign(s[i]))
+        if side == 0: k = float(b[i]); own = 0
+        else:
+            want = side * min(float(np.clip(RISK / v[i], MIN_SIZE, MAX_SIZE)) * (times if side > 0 else min(times, 1.5)), MAX_SIZE)
+            if own != side or (want < k * (1 - RESIZE) if side > 0 else abs(want - k) > RESIZE * abs(k)): k = want
+            own = side
+        out[i] = k
+    return pd.Series(out, d.index)
+
+def tuned_page(d, full):
+    p = d.close.loc[START:]; q = {"main": d["size"], "tuned": tuned(d, full), "tuned15": tuned(d, full, 1.5)}; e = {k: account(p, s.loc[START:]) for k, s in q.items()}; yr = {k: v.groupby(v.index.year).last() for k, v in e.items()}
+    return dict(size=round(float(q["tuned"].iloc[-1]), 3), size15=round(float(q["tuned15"].iloc[-1]), 3), results=[dict(year=y, **{k: stats(v, pd.Timestamp(y - 1, 12, 31)) for k, v in e.items()}) for y in (2013, 2019, 2023)],
+        years=[dict(year=int(y), **{k: round((float(v[y] / v[y - 1]) - 1) * 100) for k, v in yr.items()}) for y in yr["main"].index if y >= 2019])
+
 def bounce_page(d, full):
     b, T, armed, stop = bounce(d, full); x = d.iloc[-1]; n = len(d) - 1; f = float(full.loc[:d.index[-1]].iloc[-FAST:].mean()); e = account(d.close.loc[START:], b.loc[START:]); m = account(d.close.loc[START:], d["size"].loc[START:]); on = bool(T and T[-1][1] is None)
     row = lambda i, j, w: dict(start=str(d.index[i].date()), end=None if j is None else str(d.index[j].date()), price=round(float(d.close.iloc[i]), 2), end_price=round(float(d.close.iloc[n if j is None else j]), 2), move_pct=round((float(d.close.iloc[n if j is None else j]) / float(d.close.iloc[i]) - 1) * 100, 1), size=round(float(b.iloc[i]), 2), why_exit=w)
@@ -193,7 +212,7 @@ def build(metrics, pl, now, cycle=None):
         money=dict(week=str(wk.date()), helps=helps, known=kn, checks=checks, next=ahead, since=str(d.index[(d.helps != d.helps.shift()).values][-1].date())),
         cycle_blocks=dict(shorts=letter == "B", longs=letter in ("T", "D")), changed=bool(int(prev.side) != side or abs(float(prev["size"]) - size) > 1e-9),
         trades=T, results=cmp_, years=years, record=dict(count=len(w5), won=sum(q > 0 for q in w5), average_win=round(float(np.mean([q for q in w5 if q > 0]))), average_loss=round(float(np.mean([q for q in w5 if q <= 0])), 1), worst=min(w5), worst_year=round(float((e / e.shift(365) - 1).loc["2020":].min() * 100)), a_year=round(len(w5) / ((t - pd.Timestamp("2019-01-01")).days / 365.25)), without_best_two=without_best(e, [q for q in done if q["start"] >= "2019"], 2)),
-        bounce=bounce_page(whole, full), leverage=[dict(key=k, **{f"y{y}": stats(account(d.close, s), pd.Timestamp(y - 1, 12, 31)) for y in (2019, 2023)}) for k, s in (("full", d["size"]), ("cap", d["size"].clip(-1, 1)), ("long", d["size"].clip(0, 1)))],
+        bounce=bounce_page(whole, full), tuned=tuned_page(whole, full), leverage=[dict(key=k, **{f"y{y}": stats(account(d.close, s), pd.Timestamp(y - 1, 12, 31)) for y in (2019, 2023)}) for k, s in (("full", d["size"]), ("cap", d["size"].clip(-1, 1)), ("long", d["size"].clip(0, 1)))],
         weak=[dict(name=n, main=a, cycle=b, hold=h) for n, a, b, h in WEAK], live_start=LIVE_START,
         chart=dict(start=str(d.index[0].date()), side="".join("LSC"[0 if s > 0 else 1 if s < 0 else 2] for s in d.side), money="".join(str(int(v)) for v in d.helps), size=[int(round(abs(v) * 100)) for v in d["size"]]))
 

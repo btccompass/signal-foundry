@@ -19,7 +19,7 @@ MAX_GAP = .005                         # a price more than 0.5% from the middle 
 # Highest standard fee for a new account paying for an instant order, checked 27 December 2026. Token discounts are not counted.
 TRADE_ON = "OKX"      # from the second hour of the test; the first buys were on Bitget at the same fee
 SPOT = dict(Binance=.0010, OKX=.0010, Bitget=.0010); FUTURES = ("OKX futures", .0005)
-NAMES = dict(main="The main plan", calm="The main plan, never above 100%", bounce="The main plan with the bounce buy", spot="Cycle plan, buys and sells only", plan="The full cycle plan", extra="The cycle plan with the half extra", safe="The cycle plan with the early exit", hold="Just holding")
+NAMES = dict(main="The main plan", calm="The main plan, never above 100%", bounce="The main plan with the bounce buy", tuned="The tuned plan", tuned15="The tuned plan, 1.5 times bigger", spot="Cycle plan, buys and sells only", plan="The full cycle plan", extra="The cycle plan with the half extra", safe="The cycle plan with the early exit", hold="Just holding")
 TRADES = ["time", "account", "order", "btc", "price", "dollars", "fee", "plan_date", "plan_price", "source"]
 
 # ---------- prices ----------
@@ -79,7 +79,7 @@ def _cost(x, rate, now):
     """Cost of keeping a borrowed position: the real funding when it is tracked, otherwise the yearly rate that past results use."""
     return x["funding"] if "funding" in x else x["dollars"] * rate * max(0.0, (now - pd.Timestamp(x["since"])).total_seconds()) / 86400 / YEAR
 
-MAIN = dict(main=2.0, calm=1.0, bounce=2.0)       # the accounts that follow the main plan, and the largest size each may use
+MAIN = dict(main=2.0, calm=1.0, bounce=2.0, tuned=2.0, tuned15=2.0)       # the accounts that follow the main plan, and the largest size each may use
 
 def new_main(): return dict(cash=START, btc=0.0, size=0.0, fut=None, loan=None, short=None, fees=0.0)
 
@@ -169,7 +169,9 @@ def wanted(w, safety=None):
 
 def main_step(st, pl, q, bad, now):
     """The main plan's accounts keep their own calendar: they act once for each daily close, as soon as that day's decision is final."""
-    capped = lambda k: max(-MAIN[k], min(MAIN[k], (m.get("bounce") or {}).get("size", m["size"]) if k == "bounce" else m["size"]))
+    own = dict(bounce=("bounce", "size"), tuned=("tuned", "size"), tuned15=("tuned", "size15"))
+    size = lambda k: (m.get(own[k][0]) or {}).get(own[k][1], m["size"]) if k in own else m["size"]
+    capped = lambda k: max(-MAIN[k], min(MAIN[k], size(k)))
     m = pl.get("main"); A = {k: st["accounts"][k] for k in MAIN}; why = None; out = []; done = st.get("main_done")
     if done and pl["as_of"] <= done: return out, None
     if not m or m["as_of"] != pl["as_of"]: why = "the main plan could not be worked out"

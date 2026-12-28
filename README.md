@@ -7,6 +7,8 @@ The money checks (broad dollar, central bank money, financial conditions, 2-year
 
 **On test beside it:** the same plan never above 100% of the money, and the bounce buy. The bounce buy is for the climb after a deep short: when a short ends more than 15% under the 50-day average, buy once a day closes above the 10-day average, up to 100%. Sell at the 50-day average, 10% under the entry, after 90 days, or when the main plan trades.
 
+**The tuned plan, also on test:** the main plan with the bounce buy, where a long is cut when volatility rises but never added to. A second version makes every main plan trade 1.5 times bigger, up to 200%.
+
 **When it acts:** the day closes at midnight UTC. A scheduled run that starts from 23:15 UTC waits for the close, so cash answers are final minutes later. A long or short also needs the day's 17 indicators, which arrive about an hour after the close. If they do not come, it goes on without them from 12:00 UTC. GitHub starts scheduled runs late, so two are asked for every hour.
 
 **The cycle plan** (the main plan until 28 December 2026): buy when 10 or more indicators say cheap, hold or keep buying monthly through weak patches, sell half when the market runs very hot and then breaks its 50-day average (bought back when daily RSI is oversold), sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029). After the sell, once a cycle, it shorts with a quarter of the cash when price closes below its 100-day average, and closes the short when it buys again.

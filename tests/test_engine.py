@@ -292,6 +292,13 @@ class MainPlan(unittest.TestCase):
         for i, j, w in T: self.assertLess(self.d.close.iloc[i] / self.d.average.iloc[i], .95); self.assertGreater(self.d.close.iloc[i], self.full.loc[:self.d.index[i]].iloc[-10:].mean())
         for t in ("2019-10-10", "2022-02-01", "2022-07-05", "2026-12-15"): self.assertEqual(swing.bounce(self.d.loc[:t], self.full.loc[:t])[0].iloc[-1], b[t], t)                                        # no day uses the future
         L = LiveTest(); st, *_ = L.go(None); p = L.pl("2027-01-02"); p["main"]["bounce"] = dict(size=.5); st, o, _ = trader.step(st, p, L.Q(), L.now("2027-01-02"), lambda a, b: (0.0, str(b))); self.assertEqual([(x["account"], x["order"]) for x in o], [("bounce", "Buy")])
+    def test_the_tuned_plan(self):
+        d = self.d; s = d["size"]; b = swing.bounce(d, self.full)[0]
+        for times in (1.0, 1.5):
+            t = swing.tuned(d, self.full, times); self.assertTrue((np.sign(t[s != 0]) == np.sign(s[s != 0])).all()); self.assertTrue((t[s == 0] == b[s == 0]).all()); self.assertLessEqual(t.abs().max(), swing.MAX_SIZE)
+            stay = (s > 0) & (s.shift() > 0); self.assertTrue((t[stay] <= t.shift()[stay] + 1e-12).all())                       # a long is never added to
+            for day in ("2020-11-20", "2022-05-10", "2024-03-05", "2026-11-12", "2026-12-20"): self.assertEqual(swing.tuned(d.loc[:day], self.full.loc[:day], times).iloc[-1], t[day], day)      # no day uses the future
+        self.assertTrue((swing.tuned(d, self.full, 1.5).abs() >= swing.tuned(d, self.full).abs() - 1e-12).all())
     def test_a_funding_outage_cannot_trap_a_trade(self):
         L = LiveTest(); st, *_ = L.go(None); st, *_ = L.go(st, day="2027-01-02", main=-1.0); self.assertLess(st["accounts"]["main"]["fut"]["btc"], 0)
         def down(a, b): raise RuntimeError("down")
@@ -373,7 +380,7 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(all(v.startswith("ok") for v in a["sources"].values()), a["sources"]); self.assertEqual(a["changes"], []); self.assertEqual(a["thesis"]["missing"], [])
         self.assertEqual(a["observations"]["btc"]["as_of"], str((t.normalize() - pd.Timedelta(days=1)).date()))
         self.assertEqual(json.load(open(f"{self.r}/data/plan.json"))["stage"], "buy_zone"); b = json.load(open(f"{self.r}/data/brief.json")); self.assertEqual((b["phase"], b["missing"], b["changed"]), ("bottom", [], [])); self.assertIn(b["money"], range(5)); self.assertIn("2026-12-20", open(f"{self.r}/data/history/money_weeks.csv").read()); self.assertIn("The main plan says: Stay in cash. The cycle plan says: Buy.", b["where"][2])
-        w = json.load(open(f"{self.r}/data/paper.json")); self.assertEqual([(o["account"], o["order"]) for o in w["trades"]], [("spot", "Buy"), ("plan", "Buy"), ("extra", "Buy"), ("hold", "Buy"), ("safe", "Buy"), ("bounce", "Buy")]); self.assertEqual(w["problems"], []); self.assertEqual(w["days"], 1); self.assertEqual((w["main_done"], w["main_waiting"], w["values"]["main"]), (w["done"], None, 10000.0)); self.assertEqual(len(json.load(open(f"{self.r}/data/money_inputs.json"))), 10); self.assertEqual(sum(1 for _ in open(f"{self.r}/data/main_log.csv")), 2)
+        w = json.load(open(f"{self.r}/data/paper.json")); self.assertEqual([(o["account"], o["order"]) for o in w["trades"]], [("spot", "Buy"), ("plan", "Buy"), ("extra", "Buy"), ("hold", "Buy"), ("safe", "Buy"), ("bounce", "Buy"), ("tuned", "Buy"), ("tuned15", "Buy")]); self.assertEqual(w["problems"], []); self.assertEqual(w["days"], 1); self.assertEqual((w["main_done"], w["main_waiting"], w["values"]["main"]), (w["done"], None, 10000.0)); self.assertEqual(len(json.load(open(f"{self.r}/data/money_inputs.json"))), 10); self.assertEqual(sum(1 for _ in open(f"{self.r}/data/main_log.csv")), 2)
         self.votes = (3, 0); t2 = t + pd.Timedelta(days=1); self.fake(t2, self.px * 1.6, 1.5); h = self.run_mod.pd; b = self.run_mod.main(now=t2)
         text = " ".join(c["text"] for c in b["changes"]); self.assertIn("MVRV crossed above 1", text); self.assertIn("closed above its 200-day", text); self.assertIn("thesis changed", text)
         b = json.load(open(f"{self.r}/data/brief.json")); self.assertIn("3 indicators say cheap, against 12 the day before.", b["changed"]); again = self.run_mod.main(now=t2 + pd.Timedelta(hours=1)); self.assertIn("3 indicators say cheap, against 12 the day before.", json.load(open(f"{self.r}/data/brief.json"))["changed"]); self.assertNotIn("summary", again["sources"])
