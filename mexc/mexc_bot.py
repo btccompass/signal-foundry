@@ -319,7 +319,9 @@ def check(ex, st, now, save, start=None, get=None):
     bid, ask = ex.quote(); mid = (bid + ask) / 2; now_ = st["size"]; smaller = s["size"] == 0 or s["size"] * now_ > 0 and abs(s["size"]) <= abs(now_)
     if abs(mid / s["price"] - 1) > .25 and not smaller:
         why = f"the price moved over 25% since the day ended (${s['price']:,.0f} to ${mid:,.0f})"
-        if not now_ or s["size"] * now_ > 0: raise Stop(why)
+        if not now_ or s["size"] * now_ > 0:
+            if st["pending"] and not st["goal"]: settle(ex, st, save, k)      # an exit that was interrupted is finished first
+            raise Stop(why)
         s["size"] = 0.0                                    # the page turned round: the old trade is still closed, and only the new one waits
     if st.get("decided") == s["day"] and not st["pending"] and not smaller and st["joined"]: s["size"] = now_ if s["size"] * now_ > 0 or not now_ else 0.0      # one decision a day. Later the same day it can only get smaller
     if not st["joined"]:                                   # a trade that is already under way is left alone: its size and entry belong to another price
@@ -353,7 +355,7 @@ def ours(n):
     """After a reboot the number in an old lock can belong to another program, or to another of the bots."""
     try:
         with open(f"/proc/{n}/cmdline", "rb") as f: c = f.read().decode("utf-8", "replace")
-        return "bot.py" in c and (HERE in c or os.path.realpath(os.readlink(f"/proc/{n}/cwd")) == os.path.realpath(HERE))
+        return "bot.py" in c and (HERE + os.sep in c or os.path.realpath(os.readlink(f"/proc/{n}/cwd")) == os.path.realpath(HERE))
     except OSError: return True
 
 def lock():

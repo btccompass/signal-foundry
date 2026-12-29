@@ -237,6 +237,8 @@ class T(unittest.TestCase):
         s.go(); s.go(extra=True); s.f.price = 35000.0; s.now += timedelta(days=1); far(); s.assertEqual(s.f.ci, 0); s.now += timedelta(days=1); s.assertRaisesRegex(B.Stop, "25%", far, extra=True); s.now += timedelta(days=1); far(own=False); s.assertLess(s.share()[0], .005); s.now += timedelta(days=1); s.assertRaisesRegex(B.Stop, "25%", far)
     def test_a_jump_never_blocks_the_end_of_the_short(s):
         s.go(own=False); s.go(own=False, short=True); s.assertGreater(s.f.cs, 0); p = s.f.price; s.f.price = p * 1.3; s.now += timedelta(days=1); L.check(s.ex, s.st, s.now, lambda: None, "long15", None, lambda: page(p, day=(s.now - timedelta(days=1)).strftime("%Y-%m-%d"))); s.assertEqual(s.f.cs, 0); s.assertLess(s.share()[0], .01); s.go(); s.assertGreater(s.share()[0], .98)
+        s.go(own=False); s.go(own=False, short=True); p = s.f.price; s.f.price = p * 1.3; s.now += timedelta(days=1); s.f.drop = 1; pg = lambda: page(p, day=(s.now - timedelta(days=1)).strftime("%Y-%m-%d")); again = lambda: L.check(s.ex, s.st, s.now, lambda: None, "long15", None, pg)
+        s.assertRaises(B.Stop, again); s.assertGreater(s.f.cs, 0); s.c.sleep(900); s.assertRaises(B.Stop, again); s.assertEqual(s.f.cs, 0); s.assertLess(s.share()[0], .01)
     def test_a_strange_sale_lets_the_extra_go(s):
         s.now = datetime(2028, 3, 1, 1, tzinfo=timezone.utc); s.go(); s.go(extra=True); s.assertEqual(s.f.ci, 4); s.go(own=False); s.assertEqual(s.f.ci, 0); s.assertGreater(s.share()[0], .98)
     def test_filled_but_not_shown_is_never_sent_twice(s):

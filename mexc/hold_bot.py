@@ -341,7 +341,9 @@ def check(ex, st, now, save, version, start=None, get=None):
     elif w["own"]: st.pop("doubt", None)
     if done and w != was: w = dict(was, extra=was["extra"] and w["extra"], short=was["short"] and w["short"])      # one decision a day. Later the same day, only a borrowed part can still come off
     if far and adds(w, was):                               # a crash or a jump never blocks the way out, only new trades
-        if not was["short"] or w["short"]: raise Stop(why)
+        if not was["short"] or w["short"]:
+            if st["pending"] and not was["own"] and not was["short"]: settle(ex, st, save)      # an exit that was interrupted is finished first
+            raise Stop(why)
         w = dict(OUT)                                      # the bet on a fall is closed now, and buying waits a day
     if w != st["want"]:
         for k, n in (("half", "keep"), ("short", "bet"), ("extra", "more")):

@@ -302,6 +302,12 @@ class T(unittest.TestCase):
         s.f.refuse = None
         with s.assertRaises(B.Stop): B.check(s.ex, s.st, s.now + timedelta(days=2, hours=7), lambda: None, 1000, down)
         s.assertEqual((s.net(), s.st["pending"], s.st["size"]), (0, False, 0)); s.go(0); s.assertEqual(s.net(), 0); s.go(2); s.assertGreater(s.net(), 390)      # an old decision to buy is dropped until the page asks for it again
+    def test_an_interrupted_exit_goes_on_after_a_jump(s):
+        for size, move in ((3, .74), (-3, 1.26)):
+            H.f = s.f = Fake(); s.st = {}; s.now = datetime(2027, 1, 5, 1, tzinfo=timezone.utc); s.go(0); s.go(size); p = s.f.price; s.f.price = p * move; pg = s.page(-size, price=p); s.f.refuse = 510
+            check = lambda: B.check(s.ex, s.st, s.now, lambda: None, 1000, pg); s.assertRaises(B.Stop, check); s.assertTrue(s.net()); s.f.refuse = None
+            if s.st.get("last"): s.st["last"]["time"] -= 700
+            s.assertRaises(B.Stop, check); s.assertEqual(s.net(), 0); s.assertRaises(B.Stop, check); s.assertEqual(s.net(), 0)      # closed, and the new trade waits
     def test_the_minutes_after_midnight_never_close_a_good_trade(s):
         for hour in (0, 7):
             H.f = s.f = Fake(); s.st = {}; s.now = datetime(2027, 1, 5, 1, tzinfo=timezone.utc); s.go(0); s.go(1); had = s.net(); s.f.refuse = 2005; s.assertRaises(B.Stop, s.go, 1.4); s.f.refuse = None; s.now += timedelta(days=1)
