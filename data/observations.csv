@@ -360,3 +360,8 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-29 20:49 UTC,2026-12-29,open_interest,34144.0313,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-29 20:49 UTC,2026-12-29,dvol,60.51,60.68,,down,93,ok,Deribit,Price swings that options traders expect.
 2026-12-29 20:49 UTC,2026-12-29,stablecoins,278.7323,279.096,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-29 21:45 UTC,2026-12-29,open_interest,34114.6765,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-29 21:45 UTC,2026-12-28,fed_funds,4.14,4.14,%,flat,32,ok,FRED,The base price of money.
+2026-12-29 21:45 UTC,2026-12-28,us10y,5.04,5.04,%,flat,97,ok,FRED,Benchmark borrowing cost.
+2026-12-29 21:45 UTC,2026-12-28,real10y,2.87,2.87,%,flat,98,ok,FRED,The return on safe assets after inflation. Rising is a headwind for Bitcoin.
+2026-12-29 21:45 UTC,2026-12-28,us2y,4.85,4.85,%,flat,87,ok,FRED,
