@@ -1,0 +1,75 @@
+{
+ "updated": "2026-12-29 00:03 UTC",
+ "started": "2026-12-29 00:03 UTC",
+ "runs": 1,
+ "bots": {
+  "long15": {
+   "start": 1000,
+   "value": 999.5,
+   "want": {
+    "own": true,
+    "half": false,
+    "short": false,
+    "extra": false
+   },
+   "extra": 0,
+   "short": 0,
+   "halted": null,
+   "problem": null,
+   "orders": [
+    {
+     "time_utc": "2026-12-29 00:03:50",
+     "what": "Buy 0.020290 BTC at about $49,112",
+     "contracts": "0.02029",
+     "limit_price": "49259.45",
+     "answer_for": "2026-12-28"
+    }
+   ],
+   "log": [
+    [
+     "2026-12-28",
+     999.5
+    ]
+   ],
+   "drill": {
+    "ok": true,
+    "cost": 6.98,
+    "day": "2026-12-29"
+   }
+  },
+  "long": {
+   "start": 1000,
+   "value": 999.5,
+   "want": {
+    "own": true,
+    "half": false,
+    "short": false,
+    "extra": false
+   },
+   "extra": 0,
+   "short": 0,
+   "halted": null,
+   "problem": null,
+   "orders": [
+    {
+     "time_utc": "2026-12-29 00:04:28",
+     "what": "Buy 0.020299 BTC at about $49,090",
+     "contracts": "0.020299",
+     "limit_price": "49237.05",
+     "answer_for": "2026-12-28"
+    }
+   ],
+   "log": [
+    [
+     "2026-12-28",
+     999.5
+    ]
+   ],
+   "drill": {
+    "ok": true,
+    "cost": 5.22,
+    "day": "2026-12-29"
+   }
+  }
+ }
+}

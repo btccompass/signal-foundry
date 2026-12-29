@@ -1,0 +1,18 @@
+{
+ "version": "long15",
+ "want": {
+  "own": true,
+  "half": false,
+  "short": false,
+  "extra": false
+ },
+ "pending": false,
+ "day": "2026-12-28",
+ "ci": 0,
+ "cs": 0,
+ "btc": 0.02029,
+ "last": null,
+ "start": 1000.0,
+ "skip_extra": false,
+ "skip_short": false
+}

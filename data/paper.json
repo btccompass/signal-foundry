@@ -71,45 +71,45 @@
    "fees": 4.780004977015144
   },
   "tuned": {
-   "cash": 10000.0,
-   "btc": 0.0,
-   "size": 0.0,
+   "cash": 5215.215128323913,
+   "btc": 0.09733618554150382,
+   "size": 0.478,
    "fut": null,
    "loan": null,
    "short": null,
-   "fees": 0.0
+   "fees": 4.780004866809278
   },
   "tuned15": {
-   "cash": 10000.0,
-   "btc": 0.0,
-   "size": 0.0,
+   "cash": 5215.215128323913,
+   "btc": 0.09733618554150382,
+   "size": 0.478,
    "fut": null,
    "loan": null,
    "short": null,
-   "fees": 0.0
+   "fees": 4.780004866809278
   }
  },
- "done": "2026-12-27",
- "runs": 35,
+ "done": "2026-12-28",
+ "runs": 36,
  "held_back": 0,
- "days": 2,
+ "days": 3,
  "missed_days": 0,
- "streak": 2,
+ "streak": 3,
  "values": {
-  "spot": 9685.25,
-  "plan": 9685.25,
-  "extra": 9685.25,
-  "hold": 9685.25,
-  "safe": 9685.25,
+  "spot": 9780.17,
+  "plan": 9780.17,
+  "extra": 9780.17,
+  "hold": 9780.17,
+  "safe": 9780.17,
   "main": 10000.0,
   "calm": 10000.0,
-  "bounce": 10056.01,
-  "tuned": 10000.0,
-  "tuned15": 10000.0
+  "bounce": 10103.46,
+  "tuned": 9995.22,
+  "tuned15": 9995.22
  },
- "price": 48631.55,
- "priced": "2026-12-28 22:17 UTC",
- "updated": "2026-12-28 22:17 UTC",
+ "price": 49108.15,
+ "priced": "2026-12-29 00:03 UTC",
+ "updated": "2026-12-29 00:03 UTC",
  "problems": [],
  "holds": {
   "own": true,
@@ -120,7 +120,7 @@
  "next": [],
  "main_started": "2026-12-28 07:36 UTC",
  "main_missed": 0,
- "main_done": "2026-12-27",
+ "main_done": "2026-12-28",
  "main_waiting": null,
  "safety": {
   "own": true,
@@ -129,7 +129,7 @@
   "out": false,
   "next": null,
   "can_act_from": "2027-12-04",
-  "average": 70943.53,
+  "average": 70823.19,
   "under": true,
   "dollar_helps": false,
   "money_helps": false
@@ -194,6 +194,30 @@
    "source": "OKX",
    "plan_date": "2026-12-27",
    "plan_price": 49282.2
+  },
+  {
+   "time": "2026-12-29 00:03 UTC",
+   "account": "tuned",
+   "order": "Buy",
+   "btc": 0.09733619,
+   "price": 49108.2,
+   "dollars": 4780.0,
+   "fee": 4.78,
+   "source": "OKX",
+   "plan_date": "2026-12-28",
+   "plan_price": 49024.35
+  },
+  {
+   "time": "2026-12-29 00:03 UTC",
+   "account": "tuned15",
+   "order": "Buy",
+   "btc": 0.09733619,
+   "price": 49108.2,
+   "dollars": 4780.0,
+   "fee": 4.78,
+   "source": "OKX",
+   "plan_date": "2026-12-28",
+   "plan_price": 49024.35
   }
  ],
  "log": [
@@ -222,6 +246,26 @@
    "short": 0,
    "extra_on": 0,
    "written": "2026-12-28 01:29 UTC"
+  },
+  {
+   "date": "2026-12-28",
+   "price": 49108.15,
+   "spot": 9780.17,
+   "plan": 9780.17,
+   "extra": 9780.17,
+   "hold": 9780.17,
+   "safe": 9780.17,
+   "main": 10000.0,
+   "calm": 10000.0,
+   "bounce": 10103.46,
+   "tuned": 9995.22,
+   "tuned15": 9995.22,
+   "owns": 1,
+   "half": 0,
+   "short": 0,
+   "extra_on": 0,
+   "main_size": 0.0,
+   "written": "2026-12-29 00:03 UTC"
   }
  ]
 }

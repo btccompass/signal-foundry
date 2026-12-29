@@ -279,3 +279,16 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-28 22:17 UTC,2026-12-24,usdjpy,161.83,161.89,,down,98,ok,FRED,
 2026-12-28 22:17 UTC,2026-12-24,sp500,7430.93,7378.44,,up,89,ok,FRED,Risk appetite in the largest market.
 2026-12-28 22:17 UTC,2026-12-28,net_liquidity,5884.688,5884.688,$bn,flat,32,ok,"FRED, computed here",Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets.
+2026-12-29 00:03 UTC,2026-12-28,btc,49024.35,49282.2,$,down,29,ok,Binance,Everything else is judged against this.
+2026-12-29 00:03 UTC,2026-12-28,sma200,68306.7618,68379.77,$,down,49,ok,"Binance close, computed here",The usual line between long uptrends and downtrends.
+2026-12-29 00:03 UTC,2026-12-28,sma365,71628.5257,71734.6169,$,down,53,ok,"Binance close, computed here",CryptoQuant's dividing line between bull and bear markets.
+2026-12-29 00:03 UTC,2026-12-28,sma200w,68858.5153,68840.2867,$,up,100,ok,"Binance close, computed here","A long-run floor that has broken before, in 2022 and now."
+2026-12-29 00:03 UTC,2026-12-28,rsi_d,46.8028,47.5294,,down,37,ok,"Binance close, computed here",Momentum. Oversold can stay oversold in a downtrend.
+2026-12-29 00:03 UTC,2026-12-28,rsi_w,31.1594,31.3296,,down,4,ok,"Binance close, computed here","Slower momentum, fewer false alarms."
+2026-12-29 00:03 UTC,2026-12-28,drawdown,-60.7254,-60.5188,%,down,10,ok,"Binance close, computed here",Past cycle lows were 77% to 93% down on daily closes.
+2026-12-29 00:03 UTC,2026-12-28,vol30,87.3586,87.369,%,down,100,ok,"Binance close, computed here",How violent the market is now.
+2026-12-29 00:03 UTC,2026-12-29,fear_greed,12.0,13.0,/100,down,7,ok,Alternative.me,"Crowd mood. Extremes matter, the middle does not."
+2026-12-29 00:03 UTC,2026-12-29,funding,0.0044,0.0029,%,up,,ok,OKX,Cost of holding leveraged longs. Negative means shorts are paying.
+2026-12-29 00:03 UTC,2026-12-29,open_interest,33490.1759,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-29 00:03 UTC,2026-12-29,dvol,60.67,60.68,,down,93,ok,Deribit,Price swings that options traders expect.
+2026-12-29 00:03 UTC,2026-12-28,stablecoins,279.0917,279.0805,$bn,up,68,ok,DefiLlama,Dollars already inside crypto and able to buy.
