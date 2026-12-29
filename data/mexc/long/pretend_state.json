@@ -14,5 +14,12 @@
  "last": null,
  "start": 1000.0,
  "skip_extra": false,
- "skip_short": false
+ "skip_short": false,
+ "seen": {
+  "ci": 0,
+  "cs": 0,
+  "coins": 0.020299,
+  "money": 3.0283190578899166
+ },
+ "decided": "2026-12-28"
 }
