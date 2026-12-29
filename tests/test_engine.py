@@ -342,7 +342,7 @@ class MainPlan(unittest.TestCase):
             if os.path.exists(f"{t}/data/main_log.csv"): os.remove(f"{t}/data/main_log.csv")
             P = json.load(open(f"{ROOT}/data/plan.json")); o = swing.build({}, P, pd.Timestamp(P["as_of"]) + pd.Timedelta(days=1, hours=1)); e = 1.0
             for x in o["trades"]: e *= 1 + x["pot_pct"] / 100
-            d = swing.signal(self.full.loc[self.start:P["as_of"]], self.full, P["chart"]["plan"], swing.weeks()).loc[swing.START:]; self.assertAlmostEqual(e / swing.account(d.close, d["size"]).iloc[-1], 1, delta=.03)      # the trades multiply up to the curve
+            full = validate.load().close; d = swing.signal(full.loc[self.start:P["as_of"]], full, P["chart"]["plan"], swing.weeks()).loc[swing.START:]; self.assertAlmostEqual(e / swing.account(d.close, d["size"]).iloc[-1], 1, delta=.03)      # the trades multiply up to the curve
             self.assertEqual(len(o["chart"]["side"]), len(d)); self.assertEqual({x["side"] for x in o["trades"]}, {1, -1}); self.assertTrue(swing.log(o)); self.assertFalse(swing.log(o))
             for day in ("2026-11-10", "2024-03-05", P["as_of"]):                                                              # short, long and cash must all make a file a browser can read
                 n = (pd.Timestamp(day) - pd.Timestamp(self.start)).days + 1; q = {**P, "as_of": day, "compass": {**P["compass"], "as_of": day}, "chart": {**P["chart"], "plan": P["chart"]["plan"][:n]}}

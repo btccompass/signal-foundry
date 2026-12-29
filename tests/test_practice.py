@@ -26,6 +26,7 @@ class Practice(unittest.TestCase):
         kind = made_up(s.px); kind[1].closes = lambda o, now, days: [50000.0] * days; s.go2 = lambda **k: P.run(s.now, {**dict(as_of="2027-01-04", side=0, price=50000.0, ready=True, sizes=dict(rows=[dict(times=3, now=0)])), **k}, kind)
         s.assertIsNone(s.go2()["average"]); s.assertFalse(s.go2(average=52000.0)["average"]["average_ok"]); s.assertTrue(s.go2(average=50050.0)["average"]["average_ok"])
     def test_the_long_term_bots(s):
+        s.now = datetime(2029, 10, 5, 1, tzinfo=timezone.utc)      # in the only season the plan sells everything
         class M(P.L.Pretend):
             def spot(o): return s.px[0] - .05, s.px[0] + .05
             def futures(o, sym): return dict(size=100.0 if sym == P.L.COIN else .0001, tick=.1, bid=s.px[0] - .05, ask=s.px[0] + .05)

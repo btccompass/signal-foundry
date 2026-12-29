@@ -45,8 +45,9 @@ def say(t): print(f"{datetime.now():%d %b %H:%M}  {t}", flush=True)
 PHONE = "https://ntfy.sh"
 def phone(t, end="", method="POST", **headers):
     """One message to the phone, if that was set up. True when it was sent."""
-    topic = str((read("settings.json") or {}).get("phone_alerts") or "")
+    c = read("settings.json") or {}; topic = str(c.get("phone_alerts") or "")
     if not topic: return False
+    if t and str(c.get("real_money")).lower() != "yes": t = f"(Pretend money) {t}"
     try: urllib.request.urlopen(urllib.request.Request(f"{PHONE}/{urllib.parse.quote(topic)}{end}", data=t.encode() if t else None, method=method, headers={"Title": str((read("settings.json") or {}).get("name") or "Swing bot, 3x"), **headers}), timeout=10).close(); return True
     except Exception as e: say(f"(the phone message could not be sent: {str(e)[:60]})"); return False
 def tell(t):
@@ -222,31 +223,45 @@ def record(st, ex, what, vol, price):
         if new: w.writerow(["time_utc", "what", "contracts", "limit_price", "answer_for"])
         w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", what, vol, price, st["day"]])
 
+FORGET = 6 * 86400                       # MEXC only looks orders up for seven days
 GONE = 120                              # seconds after which an order MEXC has never heard of cannot still be on its way
 def resolve(ex, st, save):
     """Finds out what became of the last order, and waits until the account shows it. Nothing new is sent before that, even after a crash."""
     o = st.get("last")
     if not o: return
     for _ in range(12):
-        f = ex.fate(o["tag"])
-        if f is None and time.time() - o["time"] >= GONE: f = 0.0
+        f = None if time.time() - o["time"] > FORGET else ex.fate(o["tag"]); have = ex.position()
+        if f is None and time.time() - o["time"] >= GONE: f = max(0.0, min((have - o["before"]) * o["way"], o.get("vol", 0.0)))      # MEXC sometimes loses sight of an order, so the account decides
         if f is not None:
-            want = o["before"] + o["way"] * f; have = ex.position()
+            want = o["before"] + o["way"] * f
             if abs(have - want) < 1e-6: st.update(last=None, holds=have); save(); return
-            if time.time() - o["time"] > 1800: raise Halt(f"the last order should have left {want:g} contracts, but the account holds {have:g}")
         time.sleep(ex.wait)
+    if f is not None and time.time() - o["time"] > 1800: raise Halt(f"the last order should have left {want:g} contracts, but the account holds {have:g}")
     raise Stop("the last order is not settled in the account yet. Nothing more is sent now, and the next check looks again")
+
+def steady(ex, st, save):
+    """What the account holds, believed only when it agrees with what the last confirmed order left. One old or empty answer must never cause a second order or a false alarm."""
+    for i in range(5):
+        have = ex.position()
+        if abs(have - st.get("holds", 0.0)) < 1e-6:
+            if st.pop("odd", None): save()
+            return have
+        time.sleep(ex.wait * 2)
+    first = st.setdefault("odd", time.time()); save()
+    if time.time() - first >= GONE and st.get("pending") and not st.get("goal"): st["holds"] = have; st.pop("odd"); save(); return have      # on the way out, whatever is there is closed
+    if time.time() - first >= 1500: raise Halt(f"the account holds {have:g} contracts, but the bot left {st.get('holds', 0.0):g}. It was changed by hand or liquidated")
+    raise Stop(f"the account shows {have:g} contracts and the bot left {st.get('holds', 0.0):g}. It looks again before doing anything")
 
 def settle(ex, st, save, k):
     """Sends orders until the account holds the goal. It always looks at what the account really holds first, so a lost answer or a crash cannot double a trade."""
     for i in range(6):
-        resolve(ex, st, save); have, want = ex.position(), st["goal"]; st["holds"] = have; save()
+        resolve(ex, st, save); have, want = steady(ex, st, save), st["goal"]
         gap = want - have
         if abs(gap) < k["least"] - 1e-9 or have * want > 0 and abs(gap) <= abs(want) * .01: st["pending"] = False; save(); return True
         bid, ask = ex.quote(); closing = have != 0 and (have * want <= 0 or abs(want) < abs(have))
         vol = abs(have) if closing and have * want <= 0 else abs(gap); up = have < 0 if closing else want > 0
         side = (2 if have < 0 else 4) if closing else (1 if want > 0 else 3)
-        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = f"sf3x-{int(time.time())}-{secrets.token_hex(4)}"; st["last"] = dict(tag=tag, before=have, way=1 if side in (1, 2) else -1, time=time.time()); save()
+        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = f"sf3x-{int(time.time())}-{secrets.token_hex(4)}"; st["last"] = dict(tag=tag, vol=vol, before=have, way=1 if side in (1, 2) else -1, time=time.time()); save()
         what = {1: "Buy", 2: "Close short", 3: "Short", 4: "Sell"}[side]
         try: ex.order(side, vol, price, tag); say(f"{what} {vol * k['size']:.4f} BTC at about ${ask if up else bid:,.0f}{'' if ex.real else ' (pretend)'}"); record(st, ex, what, vol, price)
         except Stop as e: say(f"No clear answer to the order, so checking the account: {e}")
@@ -254,10 +269,9 @@ def settle(ex, st, save, k):
             st["last"] = None; save()
             if str(e).startswith("7008") and want and have * want > 0:      # what is left to trade is under MEXC's smallest order, so the trade is close enough
                 say("The rest is under MEXC's smallest order, so it stays as it is."); st.update(goal=have, holds=have, pending=False); save(); return True
-            if closing: raise Halt(f"MEXC refused to close the trade ({e}). Close it by hand in the app")
+            if closing: raise Stop(f"MEXC refused to close the trade ({e}). You can also close it by hand in the app")
             raise Stop(f"MEXC refused the order ({e})")
-    resolve(ex, st, save); st["holds"] = ex.position(); save()
-    raise Stop("the order is only partly done. The next check goes on")
+    resolve(ex, st, save); raise Stop("the order is only partly done. The next check goes on")
 
 def leave(ex, st, save, k):
     """Finishes an emergency exit, also after a crash halfway. Then it stays out until the page starts a new trade."""
@@ -286,14 +300,21 @@ def check(ex, st, now, save, start=None, get=None):
         if start and e > start * 1.05: raise Halt(f"the futures account holds ${e:,.0f}, more than the ${start:,.0f} in settings.json. Move the rest out, or change the setting")
         if e < 20: raise Halt(f"the futures account holds only ${e:,.2f}")
         st.update(size=0.0, holds=0.0, goal=0.0, pending=False, day=None, joined=False, start=e); save()
-    if not st["pending"] and abs(have - st["holds"]) >= k["least"] - 1e-9: raise Halt(f"the account holds {have:g} contracts, but the bot left {st['holds']:g}. It was changed by hand or liquidated")
+    if not st["pending"] and not st.get("last"): steady(ex, st, save)
     if "leaving" in st: leave(ex, st, save, k)
     try: s = signal(now, get)
     except Stop as e:
+        if st["pending"]:                                  # a decision that is half carried out is finished without the page. An old one is only finished on the way out
+            if st["day"] != (now - timedelta(days=1)).strftime("%Y-%m-%d") and (abs(st["goal"]) > abs(st["holds"]) or st["goal"] * st["holds"] < 0): st.update(goal=0.0, size=0.0, joined=False, skip=1 if st["goal"] > 0 else -1); save()
+            settle(ex, st, save, k); raise
         if emergency(ex, st, now, save, k, e): return st
         raise
-    bid, ask = ex.quote(); mid = (bid + ask) / 2
-    if abs(mid / s["price"] - 1) > .25: raise Stop(f"the price moved over 25% since the day ended (${s['price']:,.0f} to ${mid:,.0f})")
+    bid, ask = ex.quote(); mid = (bid + ask) / 2; now_ = st["size"]; smaller = s["size"] == 0 or s["size"] * now_ > 0 and abs(s["size"]) <= abs(now_)
+    if abs(mid / s["price"] - 1) > .25 and not smaller:
+        why = f"the price moved over 25% since the day ended (${s['price']:,.0f} to ${mid:,.0f})"
+        if not now_ or s["size"] * now_ > 0: raise Stop(why)
+        s["size"] = 0.0                                    # the page turned round: the old trade is still closed, and only the new one waits
+    if st.get("decided") == s["day"] and not st["pending"] and not smaller and st["joined"]: s["size"] = now_ if s["size"] * now_ > 0 or not now_ else 0.0      # one decision a day. Later the same day it can only get smaller
     if not st["joined"]:                                   # a trade that is already under way is left alone: its size and entry belong to another price
         if s["size"] and (st["day"] is None or s["size"] * st.get("skip", 0) > 0): st.update(skip=s["size"], day=s["day"]); save(); say(f"The page is already in {words(s['size'])}. Waiting for the next new trade."); return st
         st["joined"] = True
@@ -301,7 +322,7 @@ def check(ex, st, now, save, start=None, get=None):
         st.update(goal=goal(s["size"], ex.equity(), mid, k), size=s["size"], day=s["day"], pending=True); save(); tell(f"New answer: {words(s['size'])}.")
     st["day"] = s["day"]
     if st["pending"]: settle(ex, st, save, k)
-    save(); return st
+    st["decided"] = s["day"]; save(); return st
 
 # ---------- running it ----------
 def settings():
@@ -324,8 +345,15 @@ def account():
 def lock():
     """Two copies must never trade at once. A lock older than ten minutes is left over from a crash."""
     p = path("running.lock")
-    if os.path.exists(p) and time.time() - os.path.getmtime(p) > 600: os.remove(p)
-    try: os.close(os.open(p, os.O_CREAT | os.O_EXCL)); return p
+    if os.path.exists(p):
+        age = time.time() - os.path.getmtime(p); alive_ = age <= 600; n = 0
+        if os.name == "posix":
+            try:
+                with open(p) as f: n = int(f.read() or 0)
+                if n: os.kill(n, 0); alive_ = age <= 7200
+            except (OSError, ValueError): alive_ = alive_ and not n
+        if not alive_: os.remove(p)
+    try: d = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY); os.write(d, str(os.getpid()).encode()); os.close(d); return p
     except FileExistsError: raise Stop("another copy is running")
 
 TALK = 3                                # hours after the day ended before a check that is not finished yet is worth a daily message
@@ -347,10 +375,35 @@ def report(st, why=None, now=None):
             if phone(f"Daily check. {t}"): write("daily.json", {**a, "problem": day})
     except Exception as e: say(f"(the daily message failed: {type(e).__name__}: {str(e)[:60]})")
 
+def stopped():
+    """While it is stopped on purpose, one line a day, so silence always means something is wrong."""
+    a = read("daily.json", {}); d = f"{datetime.now(timezone.utc):%Y-%m-%d}"
+    if a.get("stopped") != d and phone("Daily check. It is stopped because you closed it. It does nothing until you type resume."): write("daily.json", {**a, "stopped": d})
+
+def finish_close(ex, st, save):
+    """Closes whatever the account holds, also after a halt or an order that never settled."""
+    o = st.get("last")
+    if o:
+        try: resolve(ex, st, save)
+        except Halt: st["last"] = None; save()
+        except Stop:
+            if time.time() - o["time"] < GONE: raise
+            st["last"] = None; save()
+    st.update(goal=0.0, size=0.0, pending=True, closing=True); st.setdefault("holds", 0.0); save()
+    if st.get("odd") is None and not st.get("seen_close"): st.update(holds=ex.position(), seen_close=True); save()
+    settle(ex, st, save, ex.contract()); time.sleep(ex.wait)
+    if ex.position(): raise Stop("the account still shows a trade")
+    for x in ("closing", "seen_close"): st.pop(x, None)
+    save()
+
 def once():
     p = None; name = None; st = {}
     try:
-        if os.path.exists(path("STOP")): say("Stopped by the STOP file. Delete it to go on."); return
+        if os.path.exists(path("STOP")):
+            c = settings(); name = "state.json" if str(c["real_money"]).lower() == "yes" else "pretend_state.json"; st = read(name, {})
+            if st.get("closing"): p = lock(); ex, name, _ = account(); finish_close(ex, st, lambda: write(name, st)); tell("Closed. Everything is in cash, and it stays out until you type resume.")
+            else: say("Stopped by the STOP file. It stays out until you type resume.")
+            stopped(); return
         p = lock(); ex, name, start = account(); st = read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: write(name, st), start)
         say(f"{'REAL' if ex.real else 'Pretend'} account ${ex.equity():,.2f}. Holding {words(st['size']) if st.get('joined') else 'cash'}.")
         fine(); report(st)
@@ -379,8 +432,15 @@ def ask(q, ok=lambda x: True, hint="Please try again."):
         if ok(x): return x
         print(hint)
 
+def holding(st): return bool(st and (st.get("holds") or st.get("goal") or st.get("pending") or st.get("last")))
 def setup():
-    c = settings(); print("\nThis sets up the bot. You can run it again at any time.\n")
+    c = settings()
+    if str(c["real_money"]).lower() == "yes" and holding(read("state.json")):
+        print("\nThis bot is in a REAL trade, so nothing about the trading can be changed now. Only the phone messages can.\nTo change more, type close first.\n")
+        if ask("Messages on your phone? Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes": c["phone_alerts"] = c["phone_alerts"] or "bot-" + secrets.token_urlsafe(18); print(f"Subscribe in the ntfy app to: {c['phone_alerts']}")
+        else: c["phone_alerts"] = ""
+        write("settings.json", c); phone("Test: messages from the bot work."); return
+    print("\nThis sets up the bot. You can run it again at any time.\n")
     real = ask("Pretend money or real money? Type pretend or real:", lambda x: x.lower() in ("pretend", "real")).lower() == "real"
     if real:
         c["country_i_am_in"] = ask("Which country are you in right now?", bool)
@@ -403,7 +463,7 @@ def setup():
             if ask(f"\nThe account holds ${c['start_money']:,.2f}. Is that the right account, with only the money for this in it? Type YES to go on:") == "YES":
                 c["real_money"] = "yes"; write("settings.json", c); passed = False      # it stays on only if the small orders work
                 try: passed = main("test")
-                except (Stop, Halt, Refused) as e: print(f"\nThe order test did not finish: {e}.")
+                except (Stop, Halt, Refused) as e: print(f"\nThe order test did not finish: {e}.\nPlease look at this account in MEXC's app: a small test trade may still be open.")
                 finally:
                     if not passed: c["real_money"] = "no"; write("settings.json", c)
                 if passed: print("\nReal money is ON.")
@@ -469,8 +529,8 @@ def main(a):
         finally: os.remove(p)
     elif a == "resume":
         ex, name, _ = account(); st = read(name, {}); have = ex.position()
-        if have: say(f"The account still holds {have:g} contracts. Close that trade first (python mexc_bot.py close, or in the app), then resume."); return
-        if st: st.update(halted=None, told=None, last=None, size=0.0, holds=0.0, goal=0.0, pending=False, joined=False, day=None); st.pop("skip", None); write(name, st)
+        if have: say(f"The account still holds {have:g} contracts. Close that trade first (type close, or use the app), then resume."); return
+        if st: st.update(halted=None, told=None, last=None, size=0.0, holds=0.0, goal=0.0, pending=False, joined=False, day=None); [st.pop(x, None) for x in ("skip", "odd", "closing", "seen_close", "decided")]; write(name, st)
         if os.path.exists(path("STOP")): os.remove(path("STOP"))
         say("Ready again. It waits for the next new trade.")
     elif a == "keys":
@@ -488,12 +548,14 @@ def main(a):
         ex, name, _ = account()
         if ex.real and input("This closes your REAL trade. Type CLOSE to go on: ").strip() != "CLOSE": return
         p = lock()
-        try: st = read(name, {}) or dict(day=None); st.update(goal=0.0, size=0.0, pending=True); settle(ex, st, lambda: write(name, st), ex.contract()); open(path("STOP"), "w").close(); say("Closed. The STOP file keeps it out until you delete it.")
+        st = read(name, {}) or dict(day=None, holds=ex.position()); st.update(goal=0.0, size=0.0, closing=True); write(name, st); open(path("STOP"), "w").close()      # written down first, so nothing can open the trade again
+        try: finish_close(ex, st, lambda: write(name, st)); say("Closed. It stays out until you type resume.")
+        except (Stop, Halt, Refused) as e: say(f"NOT CLOSED YET: {e}. The bot goes on trying by itself, and tells you when it is done. You can also close it by hand in MEXC's app.")
         finally: os.remove(p)
     elif a == "run": once()
     else: print(__doc__)
 
 if __name__ == "__main__":
     try: main(sys.argv[1] if len(sys.argv) > 1 else "run")
-    except (Stop, Halt, Refused) as e: say(str(e))
-    except KeyboardInterrupt: pass
+    except (Stop, Halt, Refused) as e: say(str(e)); sys.exit(1)
+    except (KeyboardInterrupt, EOFError): sys.exit(1)

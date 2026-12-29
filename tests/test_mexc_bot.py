@@ -1,5 +1,5 @@
 """Tests against a made-up MEXC on this computer. It checks every signature and can fail in the ways a real exchange fails. No real orders."""
-import hashlib, hmac, json, os, random, shutil, tempfile, threading, time, unittest
+import hashlib, hmac, io, json, os, random, shutil, tempfile, threading, time, unittest
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -116,13 +116,17 @@ class T(unittest.TestCase):
         with s.assertRaises(B.Halt): s.go(0)
     def test_a_liquidation_or_a_change_by_hand_stops_it(s):
         s.go(0); s.go(2); s.f.pos[1] = 0; n = len(s.f.orders)
+        with s.assertRaises(B.Stop): s.go(2)                                                                # it looks again for 25 minutes before it raises the alarm
+        s.st["odd"] -= 1600
         with s.assertRaises(B.Halt): s.go(2)
         s.assertEqual(len(s.f.orders), n)
     def test_a_refused_order_is_tried_again_later(s):
         s.go(0); s.f.refuse = 2005
         with s.assertRaises(B.Stop): s.go(2)
-        s.f.refuse = None; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2); s.f.refuse = 1
-        with s.assertRaises(B.Halt): s.go(0)
+        s.f.refuse = None; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2); s.f.refuse = 2037
+        for _ in range(3):
+            with s.assertRaises(B.Stop): s.go(0)                                                            # a refused exit is tried again for as long as it takes
+        s.f.refuse = None; s.go(0); s.assertEqual(s.net(), 0)
     def test_it_does_not_join_a_trade_half_way(s):
         s.go(2); s.go(1.5); s.assertEqual(s.f.orders, []); s.go(0); s.go(1); s.assertGreater(s.net(), 0)
     def dead(s, hour, get=None):
@@ -274,9 +278,47 @@ class T(unittest.TestCase):
         s.f.cash = 5.0; out = go("no"); s.assertIn("STOP  Money in the futures wallet", out); s.assertIn("Not ready yet", out); s.assertEqual(real(), "no"); s.f.cash = 100.0
         out = s.cli("setup", ["real", "Australia", "no", KEY, "typo", "keys", KEY, SECRET, "YES", "TEST"]); s.assertIn("STOP  The keys work", out); s.assertIn("The account works", out); s.assertEqual((real(), B.settings()["start_money"]), ("yes", 100.0)); s.assertIn("Everything is ready", s.cli("check"))
         n = len(s.f.orders); s.assertEqual(n, 4)
-        s.assertIn("Holding cash", s.cli("run")); s.sig = s.page(1.37); s.assertIn("Buy", s.cli("run")); s.assertAlmostEqual(s.net() * 5 / s.f.equity(), 1.37, delta=.06); s.assertEqual(len(s.f.orders), n + 1)
-        s.f.pos[1] = 0; s.assertIn("STOPPED", s.cli("run")); s.assertIn("STOPPED", s.cli("run")); s.assertIn("Ready again", s.cli("resume")); s.assertIn("Waiting", s.cli("run")); s.assertEqual(len(s.f.orders), n + 1)
-        s.sig = s.page(0); s.cli("run"); s.sig = s.page(-2); s.cli("run"); s.assertLess(s.net(), 0); s.assertIn("Closed", s.cli("close", ["CLOSE"])); s.assertEqual(s.net(), 0); s.assertIn("STOP", s.cli("run"))
+        next_ = lambda: (lambda x: (x.pop("decided", None), B.write("state.json", x)))(B.read("state.json")); s.assertIn("Holding cash", s.cli("run")); next_(); s.sig = s.page(1.37); s.assertIn("Buy", s.cli("run")); s.assertAlmostEqual(s.net() * 5 / s.f.equity(), 1.37, delta=.06); s.assertEqual(len(s.f.orders), n + 1)
+        s.f.pos[1] = 0; s.assertIn("looks again", s.cli("run")); x = B.read("state.json"); x["odd"] -= 1600; B.write("state.json", x); s.assertIn("STOPPED", s.cli("run")); s.assertIn("STOPPED", s.cli("run")); s.assertIn("Ready again", s.cli("resume")); s.assertIn("Waiting", s.cli("run")); s.assertEqual(len(s.f.orders), n + 1)
+        s.sig = s.page(0); s.cli("run"); next_(); s.sig = s.page(-2); s.cli("run"); s.assertLess(s.net(), 0); s.assertIn("Closed", s.cli("close", ["CLOSE"])); s.assertEqual(s.net(), 0); s.assertIn("STOP", s.cli("run"))
+    def test_one_old_or_empty_answer_never_doubles_a_trade_or_raises_an_alarm(s):
+        real = s.ex.position; q = []; s.ex.position = lambda: (lambda v: v if (x := q.pop(0) if q else None) is None else x)(real())
+        s.go(0); q[:] = [None, None, None, None, 0.0, 0.0]; s.go(2); n = s.net(); s.assertAlmostEqual(n, 400, delta=2); s.assertEqual(len(s.f.orders), 1)      # the reading after the fill is old
+        for at in range(12): q[:] = [None] * at + [0.0]; s.go(2); s.assertEqual((s.net(), len(s.f.orders)), (n, 1))
+        for at in range(12): q[:] = [None] * at + [0.0]; s.go(1); s.go(2); s.assertLessEqual(s.net(), 401)
+    def test_a_close_that_does_not_finish_is_never_undone(s):
+        s.now = datetime.now(timezone.utc); s.sig = s.page(0); B.write("settings.json", {**B.DEFAULTS, "real_money": "yes", "country_i_am_in": "Australia", "start_money": 1000}); B.write("keys.json", dict(key=KEY, secret=SECRET)); s.cli("run"); x = B.read("state.json"); x.pop("decided"); B.write("state.json", x); s.sig = s.page(2); s.cli("run"); s.assertGreater(s.net(), 390)
+        s.f.refuse = 2037; s.assertIn("NOT CLOSED YET", s.cli("close", ["CLOSE"])); s.assertGreater(s.net(), 390); s.assertIn("refused", s.cli("run")); s.f.refuse = None; s.assertIn("Everything is in cash", s.cli("run")); s.assertEqual(s.net(), 0); s.cli("run"); s.assertEqual(s.net(), 0)
+        s.cli("resume"); s.assertIn("Waiting", s.cli("run")); s.assertEqual(s.net(), 0)
+    def test_setup_cannot_abandon_a_real_trade(s):
+        s.now = datetime.now(timezone.utc); B.write("settings.json", {**B.DEFAULTS, "real_money": "yes", "country_i_am_in": "Australia"}); B.write("state.json", dict(holds=59.0, goal=59.0, size=3.0)); s.cli("setup", ["no"]); s.assertEqual(B.settings()["real_money"], "yes"); s.assertEqual(B.read("state.json")["holds"], 59.0)
+    def test_an_exit_is_finished_while_the_page_is_down(s):
+        s.go(0); s.go(3); s.assertGreater(s.net(), 590); s.f.refuse = 2037
+        with s.assertRaises(B.Stop): s.go(0)
+        s.f.refuse = None; down = lambda: (_ for _ in ()).throw(B.Stop("down"))
+        with s.assertRaises(B.Stop): B.check(s.ex, s.st, s.now + timedelta(days=2), lambda: None, 1000, down)
+        s.assertEqual(s.net(), 0); s.go(0); s.f.refuse = 2037
+        with s.assertRaises(B.Stop): s.go(2)
+        s.f.refuse = None
+        with s.assertRaises(B.Stop): B.check(s.ex, s.st, s.now + timedelta(days=2), lambda: None, 1000, down)
+        s.assertEqual(s.net(), 0); s.go(2); s.assertEqual(s.net(), 0); s.go(0); s.go(2); s.assertGreater(s.net(), 390)      # an old decision to buy is dropped, and that trade is not joined late
+    def test_one_decision_a_day(s):
+        again = lambda size: (setattr(s, "now", s.now - timedelta(days=1)), s.go(size)); s.go(0); s.go(2); n = s.net(); k = len(s.f.orders)
+        for x in (0.0, 2, 0.0, 2, -2): again(x)
+        s.assertEqual((s.net(), len(s.f.orders)), (0, k + 1)); s.go(2); s.assertAlmostEqual(s.net(), n, delta=3)
+    def test_a_crash_never_blocks_the_exit(s):
+        s.go(0); s.go(2); s.f.price *= .7; far = dict(price=50000.0); s.go(0, **far); s.assertEqual(s.net(), 0)
+        with s.assertRaises(B.Stop): s.go(2, **far)
+        s.assertEqual(s.net(), 0); s.f.price = 50000.0; s.go(2); s.f.price *= .7; s.go(-2, **far); s.assertEqual(s.net(), 0)
+    def test_an_order_mexc_loses_sight_of(s):
+        s.go(0); fate = s.ex.fate; s.ex.fate = lambda t: None; s.st["x"] = 1
+        with s.assertRaises(B.Stop): s.go(2)
+        s.st["last"]["time"] -= 200; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2); s.assertEqual(len(s.f.orders), 1)
+    def test_messages_say_when_it_is_pretend(s):
+        got = []; keep = B.urllib.request.urlopen; B.urllib.request.urlopen = lambda q, **k: got.append(q.data.decode()) or io.BytesIO()
+        try:
+            B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "x"}); B.phone("hello"); B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "x", "real_money": "yes"}); B.phone("hello"); s.assertEqual(got, ["(Pretend money) hello", "hello"]); B.stopped(); B.stopped(); s.assertEqual(len(got), 3)
+        finally: B.urllib.request.urlopen = keep
     def test_two_copies(s):
         p = B.lock()
         with s.assertRaises(B.Stop): B.lock()

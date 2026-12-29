@@ -78,13 +78,14 @@ cd "\$d" || exit 1
 umask 077
 b() { "$py" "\$file" "\$@"; }
 case "\${1:-help}" in
-  setup)   sudo systemctl stop \$unit; b setup && sudo systemctl enable -q --now \$unit && echo "The bot is running. It goes on when you close this window." ;;
+  setup)   sudo systemctl stop \$unit; if b setup; then sudo systemctl enable -q --now \$unit; echo "The bot is running. It goes on when you close this window."; elif systemctl is-enabled -q \$unit 2>/dev/null; then sudo systemctl start \$unit; echo "Setup was not finished. The bot goes on as before."; else echo "Setup was not finished."; fi ;;
+  keys)    sudo systemctl stop \$unit; b keys; sudo systemctl start \$unit; b check ;;
   test)    sudo systemctl stop \$unit; b test; sudo systemctl start \$unit ;;
   check)   b check ;;
   status)  systemctl is-active -q \$unit && echo "The bot is running." || echo "The bot is NOT running. Type: bot start"; b status ;;
   log)     journalctl -u \$unit -n "\${2:-40}" --no-pager -o cat ;;
   start)   sudo systemctl enable -q --now \$unit && echo "Running." ;;
-  stop)    sudo systemctl disable -q --now \$unit; b quiet; echo "Stopped. An open trade stays open, and nothing watches it." ;;
+  stop)    sudo systemctl disable -q --now \$unit; b quiet; echo "Stopped. Whatever it holds stays there, and nothing watches it." ;;
   close)   sudo systemctl stop \$unit; b close; sudo systemctl start \$unit ;;
   resume)  sudo systemctl stop \$unit; b resume; sudo systemctl start \$unit ;;
   all)     for w in swing long15 long; do echo; echo "== \$w"; bot "\$w" status; done ;;
@@ -92,11 +93,12 @@ case "\${1:-help}" in
   *) echo "Type bot, then which one (swing, long15 or long), then what to do. For example: bot long15 status
   all       how all three are doing
   setup     answer the questions and start
+  keys      put in a new MEXC key
   check     go through everything a real trade needs. It never trades
   status    what it holds
   log       the last things it did
   test      the small real order test, about \\\$10 an order
-  close     close the trade and stay out
+  close     sell everything and stay out
   resume    go on after it stopped
   stop      switch the bot off
   start     switch it on again

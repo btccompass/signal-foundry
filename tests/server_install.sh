@@ -40,4 +40,7 @@ bot long15 check | tee /tmp/check.txt; grep -q "OK    Contract for the extra hal
 { for x in real Australia abc def; do sleep 5; echo "$x"; done; sleep 30; echo no; sleep 5; } | script -qec "bot long setup" /dev/null | tee /tmp/realh.txt || true
 grep -q "STOP  The key works for spot" /tmp/realh.txt; grep -q "STOP  The key works for futures: 402" /tmp/realh.txt; grep -q "Real money stays off" /tmp/realh.txt; grep "works for" /tmp/realh.txt
 pid=$(systemctl show -p MainPID --value long-bot@bot-long15); sudo kill -9 "$pid"; bash mexc/install.sh | tee /tmp/up.txt; grep -q "running again: long15" /tmp/up.txt; sleep 5; bot all; free -m
+# close stays closed, a stopped setup leaves the bot as it was
+bot long close | tee /tmp/close.txt; grep -q "All in cash" /tmp/close.txt; sleep 60; bot long status | tee /tmp/st.txt; grep -q "0.000000 BTC\|0.00000[0-9] BTC" /tmp/st.txt; grep -q "stays out until you type resume" <(bot long log); bot long resume
+bot long15 setup < /dev/null | tee /tmp/half.txt || true; grep -q "goes on as before" /tmp/half.txt
 for u in mexc-bot long-bot@bot-long15 long-bot@bot-long; do systemctl is-active $u; systemctl is-enabled $u; done

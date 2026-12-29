@@ -21,6 +21,7 @@ PAIR, COIN, PERP = "BTCUSDT", "BTC_USD", "BTC_USDT"
 SPOT_FEE = .0005                        # MEXC's fee for an instant spot order, checked 28 December 2026
 EXTRA, SHORT = .5, .25                  # the extra half, and the share of the cash that goes short after the main sell
 FACE = 100.0                            # dollars in one BTC_USD contract
+STOP_LOSS = 1.2                         # the short ends when a day closes this far above its start
 DUST = 5.0                              # dollars. Less than this is left alone
 LEAST = dict(long15=250.0, long=50.0)   # dollars an account needs. Under $200 the extra half is less than one contract
 STEPS = 14                              # orders and transfers in one check at most. The next check goes on
@@ -84,7 +85,7 @@ class Real(Prices):
             if x["symbol"] == COIN and x["positionType"] == 1: ci += v
             elif x["symbol"] == PERP and x["positionType"] == 2: cs += v
             else: raise Halt(f"there is another trade open ({x['symbol']}). Use a separate account for this bot")
-        return dict(usdt=w.get("USDT", 0.0), btc=w.get("BTC", 0.0), fusdt=g("USDT", "equity"), fbtc=g("BTC", "equity"), free_usdt=g("USDT", "availableBalance"), free_btc=g("BTC", "availableBalance"), ci=ci, cs=cs)
+        return dict(usdt=w.get("USDT", 0.0), btc=w.get("BTC", 0.0), fusdt=g("USDT", "equity"), fbtc=g("BTC", "equity"), free_usdt=g("USDT", "availableBalance"), free_btc=g("BTC", "availableBalance"), open_btc=g("BTC", "unrealized"), open_usdt=g("USDT", "unrealized"), ci=ci, cs=cs)
     def trade(s, buy, qty, price, tag): s.sp("POST", "order", symbol=PAIR, side="BUY" if buy else "SELL", type="IMMEDIATE_OR_CANCEL", quantity=f"{qty:.6f}", price=f"{price:.2f}", newClientOrderId=tag)
     def traded(s, tag):
         """Bitcoin filled by a spot order. None while that is not known, or if MEXC does not find it."""
@@ -118,7 +119,7 @@ class Pretend(Prices):
     def look(s):
         a = s.a; ub = a["ci"] * FACE * (1 / a["pi"] - 1 / s.futures(COIN)["bid"]) if a["ci"] else 0.0; uu = a["cs"] * 1e-4 * (a["ps"] - s.futures(PERP)["ask"]) if a["cs"] else 0.0; fb, fu = a["fbtc"] + ub, a["fusdt"] + uu
         mb = a["ci"] * FACE / a["pi"] / B.LEVERAGE if a["ci"] else 0.0; mu = a["cs"] * 1e-4 * a["ps"] / B.LEVERAGE if a["cs"] else 0.0
-        return dict(usdt=a["usdt"], btc=a["btc"], fusdt=fu, fbtc=fb, free_usdt=max(0.0, min(a["fusdt"], fu) - mu), free_btc=max(0.0, min(a["fbtc"], fb) - mb), ci=a["ci"], cs=a["cs"])
+        return dict(usdt=a["usdt"], btc=a["btc"], fusdt=fu, fbtc=fb, free_usdt=max(0.0, min(a["fusdt"], fu) - mu), free_btc=max(0.0, min(a["fbtc"], fb) - mb), open_btc=ub, open_usdt=uu, ci=a["ci"], cs=a["cs"])
     def trade(s, buy, qty, price, tag):
         b, k = s.spot(); a = s.a; p = k if buy else b; d = qty * p; f = d * SPOT_FEE
         if buy and d + f > a["usdt"] + 1e-9 or not buy and qty > a["btc"] + 1e-12: raise Refused("30004: not enough money in the wallet")
@@ -157,48 +158,93 @@ def signal(now, version, get=None):
 def words(w): return "Bitcoin with the extra half" if w["extra"] else "half in Bitcoin and half in cash" if w["half"] else "all in Bitcoin" if w["own"] else "cash, with a quarter of it betting on a fall" if w["short"] else "all in cash"
 
 # ---------- one order or transfer at a time ----------
+coins = lambda A: A["btc"] + A["fbtc"] - A["open_btc"]          # Bitcoin in both wallets, without the profit or loss of an open trade
+money = lambda A: A["usdt"] + A["fusdt"] - A["open_usdt"]
+snap = lambda A: dict(ci=A["ci"], cs=A["cs"], coins=coins(A), money=money(A))
+def odd(A, seen):
+    """What does not fit with the last confirmed state of the account. More money is never odd, because the owner may add some."""
+    if A["ci"] != seen["ci"] or A["cs"] != seen["cs"]: return f"the account shows {A['ci']:g} and {A['cs']:g} futures contracts, and the bot left {seen['ci']:g} and {seen['cs']:g}"
+    if coins(A) < seen["coins"] * .985 - 2e-5: return "Bitcoin seems to have left the account"
+    if money(A) < seen["money"] * .985 - 1.5: return "money seems to have left the account"
+
+def steady(ex, wait, tries=12):
+    """The account once it has read the same three times in a row. None if it never does."""
+    old = []; same = lambda x, y: x["ci"] == y["ci"] and x["cs"] == y["cs"] and abs(coins(x) - coins(y)) < 2e-6 and abs(money(x) - money(y)) < .02 and abs(x["btc"] - y["btc"]) < 2e-6 and abs(x["usdt"] - y["usdt"]) < .02
+    for _ in range(tries):
+        old = (old + [ex.look()])[-3:]
+        if len(old) == 3 and same(old[0], old[1]) and same(old[1], old[2]): return old[2]
+        time.sleep(wait)
+
+def look(ex, st, save, mid):
+    """The account, believed only when it fits with what the last confirmed order left. One old or empty answer must never cause a second order, a false "all done" or a false alarm."""
+    for _ in range(5):
+        A = ex.look(); why = odd(A, st["seen"]) if st.get("seen") else None
+        if not why: st.pop("odd", None); st["seen"] = snap(A); return A
+        time.sleep(ex.wait * 2)
+    first = st.setdefault("odd", time.time()); save(); seen = st["seen"]
+    if time.time() - first >= B.GONE:
+        A = steady(ex, ex.wait * 2)
+        if A and (st.get("closing") or A["ci"] == seen["ci"] and A["cs"] == seen["cs"] and coins(A) * mid + money(A) >= (seen["coins"] * mid + seen["money"]) * .985 - 1.5):      # nothing has left: one coin was only changed for the other
+            st.pop("odd"); st["seen"] = snap(A); save(); return A
+    if time.time() - first >= 1500: raise Halt(f"{why}. It was changed by hand or liquidated. If that was you, type resume")
+    raise Stop(f"{why}. It looks again before doing anything")
+
 def resolve(ex, st, save):
-    """Finds out what became of the last order or transfer, and waits until the account shows it. Nothing new is sent before that, even after a crash."""
+    """Finds out what became of the last order or transfer, and waits until both wallets show it. Nothing new is sent before that, even after a crash."""
     o = st.get("last")
     if not o: return
-    old = time.time() - o["time"] >= B.GONE
+    def done(A):
+        st["seen"] = snap(A); st["last"] = None
+        if o["kind"] == "futures": k = "coins" if o["sym"] == COIN else "money"; st["seen"][k] -= o["loss"]      # the wallet may show the fee and a loss a moment later
+        save()
     for _ in range(12):
-        A = ex.look(); have = A[o["key"]]; change = (have - o["before"]) * o["way"]; near = max(o["qty"] * .003, 1.5e-6 if o["kind"] != "futures" else 1e-6)
-        if o["kind"] == "move": done = change >= o["qty"] - near or old and abs(change) <= near
+        A = ex.look(); age = time.time() - o["time"]
+        if age >= B.GONE: break
+        change = (A[o["key"]] - o["before"]) * o["way"]; near = max(o["qty"] * .003, 1.5e-6 if o["kind"] != "futures" else 1e-6)
+        if o["kind"] == "move":
+            if change >= o["qty"] - near and (A["f" + o["key"]] - A["open_" + o["key"]] - o["other"]) * -o["way"] >= o["qty"] * .97 - 1e-5: return done(A)
         else:
             f = ex.traded(o["tag"]) if o["kind"] == "spot" else ex.contract_fate(o["sym"], o["tag"])
-            if f is None and (old or time.time() - o["time"] >= B.GONE): f = max(0.0, min(change, o["qty"])) if change > near else 0.0      # MEXC sometimes loses sight of an order, so the wallet decides
-            done = f is not None and abs(change - f) <= near
-        if done: st["last"] = None; save(); return
-        if time.time() - o["time"] > 1800: raise Halt(f"the last {'transfer' if o['kind'] == 'move' else 'order'} does not match what the account shows")
+            if f is not None and abs(change - f) <= near and (o["kind"] == "futures" or (o["cash"] - A["usdt"]) * o["way"] >= f * o["price"] * .98 - .02): return done(A)
         time.sleep(ex.wait)
-    raise Stop("the last order is not settled in the account yet. Nothing more is sent now, and the next check looks again")
+    else: raise Stop("the last order is not settled in the account yet. Nothing more is sent now, and the next check looks again")
+    A = steady(ex, ex.wait * 2); q = st.get("seen")          # after two minutes nothing can still be on its way, so what the account shows three times in a row is what there is
+    if A and (not q or coins(A) * o["mid"] + money(A) >= (q["coins"] * o["mid"] + q["money"]) * .9 - 3 - o.get("loss", 0) * (o["mid"] if o.get("sym") == COIN else 1)): return done(A)
+    if time.time() - o["time"] > 1800 and A: raise Halt("money seems to have left the account while an order was on its way. If that was you, type resume")
+    raise Stop("the account does not give a clear answer yet. Nothing more is sent now, and the next check looks again")
 
 def send(ex, st, save, act, what, **o):
     """Writes the order down first, then sends it. A refusal clears it. No answer leaves it for `resolve`."""
-    tag = f"sfh-{int(time.time())}-{secrets.token_hex(4)}"; st["last"] = dict(o, tag=tag, time=time.time()); save()
+    tag = f"sfh-{int(time.time())}-{secrets.token_hex(4)}"; b, a = ex.spot(); st["last"] = dict(o, tag=tag, time=time.time(), mid=(a + b) / 2); save()
     try: act(tag); B.say(what + ("" if ex.real else " (pretend)")); B.record(st, ex, what, o["qty"], o.get("price", ""))
     except Stop as e: B.say(f"No clear answer, so checking the account: {e}")
-    except Refused as e: st["last"] = None; save(); raise Stop(f"MEXC refused: {what.lower()} ({e})")
+    except Refused as e:
+        st["last"] = None; save()
+        if str(e).startswith("7008") and o.get("way") == 1 and o["kind"] == "futures":      # the rest is under MEXC's smallest order, so the trade is close enough
+            if o["sym"] == COIN: st["more"] = o["before"]
+            else: st["bet"]["n"] = o["before"]
+            save(); return
+        raise Stop(f"MEXC refused: {what.lower()} ({e})")
 
 def spot(ex, st, save, A, buy, qty, name):
     b, a = ex.spot(); price = math.ceil(a * (1 + B.REACH) * 100) / 100 if buy else math.floor(b * (1 - B.REACH) * 100) / 100
     qty = down(min(qty, A["usdt"] / (price * (1 + SPOT_FEE))) if buy else min(qty, A["btc"]), 6)
     if qty * b < 1.5: return False
-    send(ex, st, save, lambda t: ex.trade(buy, qty, price, t), f"{name} {qty:.6f} BTC at about ${a if buy else b:,.0f}", kind="spot", key="btc", before=A["btc"], way=1 if buy else -1, qty=qty, price=price); return True
+    send(ex, st, save, lambda t: ex.trade(buy, qty, price, t), f"{name} {qty:.6f} BTC at about ${a if buy else b:,.0f}", kind="spot", key="btc", cash=A["usdt"], before=A["btc"], way=1 if buy else -1, qty=qty, price=price); return True
 
 def contracts(ex, st, save, A, sym, side, vol, name):
     q = ex.futures(sym); up = side in (1, 2); t = q["tick"]; price = round(math.ceil(q["ask"] * (1 + B.REACH) / t) * t if up else math.floor(q["bid"] * (1 - B.REACH) / t) * t, 8); key = "ci" if sym == COIN else "cs"
-    send(ex, st, save, lambda g: ex.contract_order(sym, side, vol, price, g), f"{name}: {vol:.0f} contracts at about ${q['ask'] if up else q['bid']:,.0f}", kind="futures", sym=sym, key=key, before=A[key], way=1 if side in (1, 3) else -1, qty=vol, price=price)
+    lost = max(0.0, -A["open_btc" if sym == COIN else "open_usdt"]) + vol * .002 * (FACE / q["bid"] if sym == COIN else q["size"] * q["bid"]) if side in (2, 4) else vol * .002 * (FACE / q["bid"] if sym == COIN else q["size"] * q["bid"])      # a closed trade's loss and the fee leave the wallet, and that is not odd
+    send(ex, st, save, lambda g: ex.contract_order(sym, side, vol, price, g), f"{name}: {vol:.0f} contracts at about ${q['ask'] if up else q['bid']:,.0f}", kind="futures", sym=sym, loss=lost, key=key, before=A[key], way=1 if side in (1, 3) else -1, qty=vol, price=price)
 
 def move(ex, st, save, A, coin, amount, to_futures):
     key = "usdt" if coin == "USDT" else "btc"; amount = down(min(amount, A[key] if to_futures else A["free_" + key]), 2 if coin == "USDT" else 6)
     if amount <= 0: raise Stop(f"the {coin} in the futures wallet is not free yet")
-    send(ex, st, save, lambda t: ex.move(coin, amount, to_futures), f"Move {amount:g} {coin} to the {'futures' if to_futures else 'spot'} wallet", kind="move", key=key, before=A[key], way=-1 if to_futures else 1, qty=amount)
+    send(ex, st, save, lambda t: ex.move(coin, amount, to_futures), f"Move {amount:g} {coin} to the {'futures' if to_futures else 'spot'} wallet", kind="move", key=key, other=A["f" + key] - A["open_" + key], before=A[key], way=-1 if to_futures else 1, qty=amount)
 
 def step(ex, st, save):
     """The next single thing that brings the account closer to the plan. False when nothing is left to do."""
-    A = ex.look(); W = st["want"]; b, a = ex.spot(); mid = (b + a) / 2; all_ = A["btc"] + A["fbtc"]
+    W = st["want"]; b, a = ex.spot(); mid = (b + a) / 2; A = look(ex, st, save, mid); all_ = A["btc"] + A["fbtc"]
     if A["cs"] and not W["short"]: contracts(ex, st, save, A, PERP, 2, A["cs"], "Close the short"); return True
     if A["ci"] and not W["extra"]: contracts(ex, st, save, A, COIN, 4, A["ci"], "Remove the extra half"); return True
     if A["fusdt"] > 1 and not W["short"] and not A["cs"]: move(ex, st, save, A, "USDT", A["fusdt"], False); return True
@@ -210,7 +256,7 @@ def step(ex, st, save):
             return spot(ex, st, save, A, False, over, "Sell half of the Bitcoin:" if W["half"] else "Sell")
         if -over * mid > max(DUST, .01 * keep * mid) and st["pending"]: return spot(ex, st, save, A, True, -over, "Buy")
         if W["short"] and not A["cs"] or W["short"] and st.get("bet") and A["cs"] < st["bet"]["n"]:
-            if not st.get("bet"): d = (A["usdt"] + A["fusdt"]) * SHORT; q = ex.futures(PERP); st["bet"] = dict(usd=d, n=math.floor(d / (q["bid"] * q["size"]) + 1e-9)); save()
+            if not st.get("bet"): d = (A["usdt"] + A["fusdt"]) * SHORT; q = ex.futures(PERP); st["bet"] = dict(usd=d, n=math.floor(d / (q["bid"] * q["size"]) + 1e-9), price=q["bid"]); save()
             if st["bet"]["n"] < 1: return False
             if A["fusdt"] < st["bet"]["usd"] * .97 and not A["cs"]: move(ex, st, save, A, "USDT", st["bet"]["usd"] - A["fusdt"], True); return True
             contracts(ex, st, save, A, PERP, 3, st["bet"]["n"] - A["cs"], "Bet on a fall"); return True
@@ -226,55 +272,72 @@ def step(ex, st, save):
 def settle(ex, st, save):
     for _ in range(STEPS):
         resolve(ex, st, save)
-        if not step(ex, st, save): break
+        if step(ex, st, save): continue
+        time.sleep(ex.wait)
+        if not step(ex, st, save): break                   # nothing left to do, and a second look agrees
     else: resolve(ex, st, save); raise Stop("it is only partly done. The next check goes on")
-    A = ex.look(); st.update(pending=False, ci=A["ci"], cs=A["cs"], btc=A["btc"] + A["fbtc"]); save()
+    st["pending"] = False; save()
 
 # ---------- one check ----------
+yesterday = lambda now: (now - timedelta(days=1)).strftime("%Y-%m-%d")
+adds = lambda w, old: w["own"] and not old["own"] or w["extra"] and not old["extra"] or w["short"] and not old["short"] or old["own"] and old["half"] and w["own"] and not w["half"]
+selling = lambda d: d.year % 4 == 1 and d.month >= 10 or d.year % 4 == 2 and d.month == 1 and d.day <= 5      # the only time the plan sells everything
 def emergency(ex, st, now, save):
-    """The page has given no answer for hours and the extra half is on. It always comes off when a day closes below the 50-day average, so that much is decided here. It never touches the Bitcoin itself."""
-    if not st["want"]["extra"] or now.hour < B.LATE: return False
+    """The page has given no answer for hours. The extra half always comes off when a day closes below the 50-day average, and the bet on a fall ends when a day
+    closes 20% above its start, so that much is decided here. It never touches the Bitcoin itself."""
+    W = st["want"]
+    if not (W["extra"] or W["short"] and st.get("bet")) or now.hour < B.LATE: return False
     try: c = ex.closes(now, 50)
     except (Stop, Halt, Refused, KeyError, TypeError, ValueError) as e: B.say(f"The emergency exit could not read past prices: {str(e)[:80]}"); return False
-    if c[-1] / (sum(c) / len(c)) - 1 > -B.NEAR: return False
-    st.update(want=dict(st["want"], extra=False), skip_extra=True, pending=True, day=(now - timedelta(days=1)).strftime("%Y-%m-%d")); save(); settle(ex, st, save)
-    B.tell("Emergency exit: the page is not answering, and the price closed below its 50-day average, so the extra half was taken off. The Bitcoin itself was kept."); return True
+    if W["extra"] and c[-1] / (sum(c) / len(c)) - 1 > -B.NEAR or W["short"] and c[-1] < st["bet"].get("price", math.inf) * STOP_LOSS: return False
+    st.update(want=dict(W, extra=False, short=False), skip_extra=W["extra"], skip_short=W["short"], pending=True, day=yesterday(now)); save()
+    B.tell("Emergency exit: the page is not answering, and " + ("the price closed below its 50-day average, so the extra half is coming off. The Bitcoin itself is kept." if W["extra"] else "the price rose 20%, so the bet on a fall is being closed.")); settle(ex, st, save); return True
 
 def check(ex, st, now, save, version, start=None, get=None):
     """Makes the account match the page. `st` is what the bot remembers between checks."""
     if st.get("halted"): raise Halt(st["halted"])
-    ex.ready(); A = ex.look(); b, a = ex.spot(); mid = (b + a) / 2
+    ex.ready(); b, a = ex.spot(); mid = (b + a) / 2; A = ex.look() if not st or st["last"] else look(ex, st, save, mid)
     if not st:
+        A = steady(ex, ex.wait * 2)
+        if not A: raise Stop("the account does not give a clear answer yet")
         if A["ci"] or A["cs"]: raise Halt("the account already holds a futures trade. Close it before starting the bot")
         v = usd(A, mid)
         if start and v > start * 1.05: raise Halt(f"the account holds ${v:,.0f}, more than the ${start:,.0f} in settings.json. Move the rest out, or change the setting")
         if v < LEAST[version]: raise Halt(f"the account holds only ${v:,.2f}. This plan needs ${LEAST[version]:.0f} or more")
-        st.update(version=version, want=None, pending=False, day=None, ci=0, cs=0, btc=A["btc"] + A["fbtc"], last=None, start=v); save()
+        st.update(version=version, want=None, pending=False, day=None, last=None, seen=snap(A), start=v); save()
     if st["version"] != version: raise Halt("the version was changed in settings.json. Each version needs its own folder and account")
-    if not st["pending"] and not st["last"]:
-        if A["ci"] != st["ci"] or A["cs"] != st["cs"]: raise Halt(f"the account holds {A['ci']:g} and {A['cs']:g} futures contracts, but the bot left {st['ci']:g} and {st['cs']:g}. It was changed by hand or liquidated")
-        if not A["ci"] and A["btc"] + A["fbtc"] < st["btc"] * .99 - 1e-5: raise Halt("some of the Bitcoin has left the account. If that was you, run: resume")
     try: s = signal(now, version, get)
     except Stop:
-        if st["want"] and not st["pending"] and emergency(ex, st, now, save): return st
+        W = st["want"]
+        if W and st["pending"]:                            # a decision that is half carried out is finished without the page. An old one is only finished on the way out
+            if st["day"] == yesterday(now) or not W["own"] and not W["short"] or A["ci"] and not W["extra"] or A["cs"] and not W["short"]: settle(ex, st, save)
+        elif W and emergency(ex, st, now, save): return st
         raise
-    if abs(mid / s["price"] - 1) > .25: raise Stop(f"the price moved over 25% since the day ended (${s['price']:,.0f} to ${mid:,.0f})")
-    w = s["want"]; first = st["want"] is None
+    w = s["want"]; first = st["want"] is None; far = abs(mid / s["price"] - 1) > .25; done = st.get("decided") == s["day"] and not st["pending"]
     if first: st.update(skip_extra=w["extra"], skip_short=w["short"])          # one that is already under way was entered at another price, so it waits for the next
     if not w["extra"]: st["skip_extra"] = False
     if not w["short"]: st["skip_short"] = False
     w = dict(w, extra=w["extra"] and not st.get("skip_extra"), short=w["short"] and not st.get("skip_short"))
+    was = st["want"] or OUT; why = f"the price moved over 25% since the day ended (${s['price']:,.0f} to ${mid:,.0f})"
+    if was["own"] and not w["own"] and not selling(now.date()):                                # the plan never sells everything at this time of the cycle, so one strange page is not enough
+        if st.get("doubt") != yesterday(now - timedelta(days=1)) and st.get("doubt_ok") != s["day"]:
+            if st.get("doubt") != s["day"]: st["doubt"] = s["day"]; save(); B.tell("The page suddenly says to sell everything, which the plan never does at this time. It waits for the page to say so for a second day.")
+            w = dict(was)
+        else: st["doubt_ok"] = s["day"]
+    elif w["own"]: st.pop("doubt", None)
+    if done and w != was: w = dict(was, extra=was["extra"] and w["extra"], short=was["short"] and w["short"])      # one decision a day. Later the same day, only a borrowed part can still come off
+    if far and adds(w, was): raise Stop(why)               # a crash never blocks the way out, only new trades
     if w != st["want"]:
-        was = st["want"] or OUT
         for k, n in (("half", "keep"), ("short", "bet"), ("extra", "more")):
             if w[k] and not was[k]: st[n] = None
+        if first and w["half"]: st["keep"] = usd(A, mid) / 2 / mid      # what is already there may be the half that was kept
         st.update(want=w, pending=True, day=s["day"]); save()
         if not first or w["own"]: B.tell(f"New answer: {words(w)}.")
     st["day"] = s["day"]
-    if st["pending"] or w["own"] and not w["half"] and A["usdt"] > 2 * DUST:   # money added later is turned into Bitcoin too, while the plan holds
+    left = not w["own"] and (A["btc"] + A["fbtc"]) * mid > max(20, .01 * usd(A, mid))         # it should all have been sold, whatever the bot believes
+    if st["pending"] or left or w["own"] and not w["half"] and A["usdt"] > 2 * DUST and not far:   # money added later is turned into Bitcoin too, while the plan holds
         st["pending"] = True; save(); settle(ex, st, save)
-    else: st["btc"] = A["btc"] + A["fbtc"]
-    save(); return st
+    st["decided"] = s["day"]; save(); return st
 
 def report(st, why=None, now=None):
     """One message to the phone every day: nothing to do, did something, or a problem (`why`). Never an amount of money. It can never stop the bot."""
@@ -310,7 +373,11 @@ def account():
 def once():
     p = None; name = None; st = {}
     try:
-        if os.path.exists(B.path("STOP")): B.say("Stopped by the STOP file. Delete it to go on."); return
+        if os.path.exists(B.path("STOP")):
+            name = "state.json" if str(settings()["real_money"]).lower() == "yes" else "pretend_state.json"; st = B.read(name, {})
+            if st.get("closing"): p = B.lock(); ex, name, _, _ = account(); finish_close(ex, st, lambda: B.write(name, st)); B.tell("Closed. Everything is in cash, and it stays out until you type resume.")
+            else: B.say("Stopped by the STOP file. It stays out until you type resume.")
+            B.stopped(); return True
         p = B.lock(); ex, name, start, version = account(); st = B.read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: B.write(name, st), version, start)
         b, a = ex.spot(); B.say(f"{'REAL' if ex.real else 'Pretend'} account ${usd(ex.look(), (a + b) / 2):,.2f}. Holding: {words(st['want'])}."); B.fine(); report(st); return True
     except Stop as e: B.say(f"No trade this time: {e}."); B.trouble(e); report(st, e)
@@ -325,6 +392,21 @@ def once():
         if st.get("halted") and not news: report(st, e)
     finally:
         if p and os.path.exists(p): os.remove(p)
+
+def finish_close(ex, st, save):
+    """Sells everything the account holds, also after a halt or an order that never settled."""
+    o = st.get("last")
+    if o:
+        try: resolve(ex, st, save)
+        except Halt: st["last"] = None; save()
+        except Stop:
+            if time.time() - o["time"] < B.GONE: raise
+            st["last"] = None; save()
+    if not st.get("seen_close"): st.update(seen=None, seen_close=True)
+    st.update(want=dict(OUT), pending=True, closing=True); save(); settle(ex, st, save); time.sleep(ex.wait); A = ex.look(); b, a = ex.spot()
+    if A["ci"] or A["cs"] or (A["btc"] + A["fbtc"]) * a > 20: raise Stop("the account still shows Bitcoin or a trade")
+    for x in ("closing", "seen_close"): st.pop(x, None)
+    st.update(skip_extra=True, skip_short=True, halted=None, told=None); save()
 
 def order_test(ex, version):
     """REAL money: every kind of order and transfer this version needs, as small as MEXC allows, each read back. Returns the cost in dollars."""
@@ -384,7 +466,13 @@ def topic():
     except (OSError, ValueError): return ""
 
 def setup():
-    c = settings(); print(f"\nThis sets up: {c['name'] or 'the long-term bot'}. You can run it again at any time.\n")
+    c = settings(); st = B.read("state.json", {}) or {}
+    if str(c["real_money"]).lower() == "yes" and ((st.get("want") or OUT) != OUT or st.get("pending") or st.get("last")):
+        print("\nThis bot holds REAL money for the plan, so nothing about the trading can be changed now. Only the phone messages can.\nTo change more, type close first.\n")
+        if B.ask("Messages on your phone? Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes": c["phone_alerts"] = c["phone_alerts"] or topic() or "bot-" + secrets.token_urlsafe(18); print(f"Subscribe in the ntfy app to: {c['phone_alerts']}")
+        else: c["phone_alerts"] = ""
+        B.write("settings.json", c); B.phone("Test: messages from this bot work."); return
+    print(f"\nThis sets up: {c['name'] or 'the long-term bot'}. You can run it again at any time.\n")
     if c["version"] not in NAMES: c["version"] = B.ask("Which version? Type long15 or long:", lambda x: x in NAMES); c["name"] = NAMES[c["version"]]
     real = B.ask("Pretend money or real money? Type pretend or real:", lambda x: x.lower() in ("pretend", "real")).lower() == "real"
     if real:
@@ -408,7 +496,7 @@ def setup():
         if B.ask(f"\nThe account holds ${v:,.2f}. Is that the right account, with only the money for this in it? Type YES to go on:") == "YES":
             c["real_money"] = "yes"; B.write("settings.json", c); passed = False
             try: passed = main("test") is True
-            except (Stop, Halt, Refused) as e: print(f"\nThe order test did not finish: {e}.")
+            except (Stop, Halt, Refused) as e: print(f"\nThe order test did not finish: {e}.\nPlease look at this account in MEXC's app: a small test trade may still be open.")
             finally:
                 if not passed: c["real_money"] = "no"; B.write("settings.json", c)
             if passed: print("\nReal money is ON.")
@@ -445,19 +533,26 @@ def main(a):
         ex, name, _, version = account(); st = B.read(name, {}); A = ex.look(); b, k = ex.spot(); B.say(f"{NAMES[version]}. {'REAL' if ex.real else 'Pretend'} account ${usd(A, (b + k) / 2):,.2f}: {A['btc'] + A['fbtc']:.6f} BTC, ${A['usdt'] + A['fusdt']:,.2f} in cash, extra ${A['ci'] * FACE:,.0f}, short {A['cs']:g} contracts. {('Stopped: ' + st['halted']) if st.get('halted') else ''}")
     elif a == "resume":
         ex, name, _, _ = account(); st = B.read(name, {}); A = ex.look()
-        if A["ci"] or A["cs"]: B.say("A futures trade is still open. Close it in the app, or run: close. Then resume."); return
-        if st: st.update(halted=None, told=None, last=None, pending=True, ci=0, cs=0, btc=A["btc"] + A["fbtc"], want=dict(st["want"] or OUT, extra=False, short=False), skip_extra=bool((st["want"] or OUT)["extra"]), skip_short=bool((st["want"] or OUT)["short"])); B.write(name, st)
+        if st:                                             # it starts from what the account really holds now. A borrowed part that is gone waits for the next one
+            w = st["want"] or OUT; x, y = w["extra"] and A["ci"] > 0, w["short"] and A["cs"] > 0
+            st.update(want=dict(w, extra=x, short=y), skip_extra=bool(st.get("skip_extra") or w["extra"] and not x), skip_short=bool(st.get("skip_short") or w["short"] and not y), keep=A["btc"] + A["fbtc"] if w["half"] else None, halted=None, told=None, last=None, pending=True, seen=snap(A))
+            if x: st["more"] = A["ci"]
+            if y: st["bet"] = dict(st.get("bet") or {}, n=A["cs"], usd=0)
+            for k in ("odd", "closing", "seen_close", "decided", "doubt"): st.pop(k, None)
+            B.write(name, st)
         if os.path.exists(B.path("STOP")): os.remove(B.path("STOP"))
         B.say("Ready again.")
     elif a == "close":
         ex, name, _, _ = account()
         if ex.real and input("This sells ALL the Bitcoin in this account and closes every trade. Type CLOSE to go on: ").strip() != "CLOSE": return
         p = B.lock()
-        try: st = B.read(name, {}) or dict(day=None, last=None); st.update(want=dict(OUT), pending=True); settle(ex, st, lambda: B.write(name, st)); open(B.path("STOP"), "w").close(); B.say("All in cash. The STOP file keeps it out until you run: resume")
+        st = B.read(name, {}) or dict(version=settings()["version"], day=None, last=None); st.update(want=dict(OUT), closing=True); B.write(name, st); open(B.path("STOP"), "w").close()      # written down first, so nothing can buy it back
+        try: finish_close(ex, st, lambda: B.write(name, st)); B.say("All in cash. It stays out until you type resume.")
+        except (Stop, Halt, Refused) as e: B.say(f"NOT CLOSED YET: {e}. The bot goes on trying by itself, and tells you when it is done. You can also sell by hand in MEXC's app.")
         finally: os.remove(p)
     else: print(__doc__)
 
 if __name__ == "__main__":
     try: main(sys.argv[1] if len(sys.argv) > 1 else "help")
-    except (Stop, Halt, Refused) as e: B.say(str(e))
-    except KeyboardInterrupt: pass
+    except (Stop, Halt, Refused) as e: B.say(str(e)); sys.exit(1)
+    except (KeyboardInterrupt, EOFError): sys.exit(1)
