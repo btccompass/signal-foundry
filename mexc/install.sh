@@ -81,6 +81,7 @@ case "\${1:-help}" in
   setup)   sudo systemctl stop \$unit; if b setup; then sudo systemctl enable -q --now \$unit; echo "The bot is running. It goes on when you close this window."; elif systemctl is-enabled -q \$unit 2>/dev/null; then sudo systemctl start \$unit; echo "Setup was not finished. The bot goes on as before."; else echo "Setup was not finished."; fi ;;
   keys)    sudo systemctl stop \$unit; b keys; sudo systemctl start \$unit; b check ;;
   test)    sudo systemctl stop \$unit; b test; sudo systemctl start \$unit ;;
+  rehearse) trap '' HUP; sudo systemctl stop \$unit; b rehearse; sudo systemctl start \$unit ;;
   check)   b check ;;
   status)  systemctl is-active -q \$unit && echo "The bot is running." || echo "The bot is NOT running. Type: bot start"; b status ;;
   log)     journalctl -u \$unit -n "\${2:-40}" --no-pager -o cat ;;
@@ -98,6 +99,7 @@ case "\${1:-help}" in
   status    what it holds
   log       the last things it did
   test      the small real order test, about \\\$10 an order
+  rehearse  only swing: a whole real trade in a minute or two, at full size. Costs about 1.5%
   close     sell everything and stay out
   resume    go on after it stopped
   stop      switch the bot off

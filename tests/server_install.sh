@@ -29,6 +29,8 @@ head -c 9000 mexc/mexc_bot.py > /tmp/bad.py; before=$(sha256sum "$HOME/mexc-bot/
 # stopped on purpose: no false warning
 bot stop; ! systemctl is-active mexc-bot; ! curl -fsS "https://ntfy.sh/$topic/json?poll=1&scheduled=1" | grep '"event":"message"' | grep "silent for 3 hours" || echo "warning still listed"
 bot start; systemctl is-active mexc-bot; bot address | grep -E '^[0-9.]+$' >/dev/null; bot
+# a whole made-up trade at MEXC's real prices, and the bot goes on afterwards
+bot swing rehearse | tee /tmp/reh.txt; test "$(grep -c RIGHT /tmp/reh.txt)" = 7; grep -q "The rehearsal went right" /tmp/reh.txt; systemctl is-active mexc-bot; test ! -e "$HOME/mexc-bot/pretend_rehearsal.json"
 # the two long-term bots, beside the swing bot, each in its own folder
 for v in long15 long; do
   printf 'pretend\n1000\n' | bot $v setup | tee /tmp/$v.txt; grep -q "A test message was sent" /tmp/$v.txt; grep -q "The bot is running" /tmp/$v.txt

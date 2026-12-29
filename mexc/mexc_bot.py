@@ -9,6 +9,7 @@ It starts with PRETEND money. It uses MEXC's real prices, fees and funding, but 
   python mexc_bot.py keys       type in your MEXC keys. They stay on this computer
   python mexc_bot.py check      test the keys and the account. It never trades
   python mexc_bot.py test       REAL: buy and sell the smallest amount, about $5, to prove the account works
+  python mexc_bot.py rehearse   REAL: a whole trade in a minute or two, at full size: open at 4x, cut twice, turn to a short, cut, close
   python mexc_bot.py resume     go on after it stopped and you have looked
   python mexc_bot.py close      close the trade now and stop
 
@@ -41,12 +42,16 @@ class Halt(Exception):
 class Refused(Exception):
     """MEXC answered no."""
 
-def say(t): print(f"{datetime.now():%d %b %H:%M}  {t}", flush=True)
+LABEL = ""                              # "Rehearsal: " in front of every message and record while one runs
+def say(t):
+    try: print(f"{datetime.now():%d %b %H:%M}  {t}", flush=True)
+    except OSError: pass                 # the window was closed. That must never stop a trade halfway
 PHONE = "https://ntfy.sh"
 def phone(t, end="", method="POST", **headers):
     """One message to the phone, if that was set up. True when it was sent."""
     c = read("settings.json") or {}; topic = str(c.get("phone_alerts") or "")
     if not topic: return False
+    if t: t = LABEL + t
     if t and str(c.get("real_money")).lower() != "yes": t = f"(Pretend money) {t}"
     try: urllib.request.urlopen(urllib.request.Request(f"{PHONE}/{urllib.parse.quote(topic)}{end}", data=t.encode() if t else None, method=method, headers={"Title": str((read("settings.json") or {}).get("name") or "Swing bot, 3x"), **headers}), timeout=10).close(); return True
     except Exception as e: say(f"(the phone message could not be sent: {str(e)[:60]})"); return False
@@ -221,7 +226,7 @@ def record(st, ex, what, vol, price):
     with open(p, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if new: w.writerow(["time_utc", "what", "contracts", "limit_price", "answer_for"])
-        w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", what, vol, price, st["day"]])
+        w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", LABEL + what, vol, price, st["day"]])
 
 FORGET = 6 * 86400                       # MEXC only looks orders up for seven days
 GONE = 600                              # seconds after which an order MEXC has never heard of cannot still be on its way
@@ -420,7 +425,7 @@ def once():
             if st.get("closing"): p = lock(); ex, name, _ = account(); finish_close(ex, st, lambda: write(name, st)); tell("Closed. Everything is in cash, and it stays out until you type resume.")
             else: say("Stopped by the STOP file. It stays out until you type resume.")
             stopped(); return
-        p = lock(); ex, name, start = account(); st = read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: write(name, st), start)
+        p = lock(); ex, name, start = account(); tidy(ex); st = read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: write(name, st), start)
         say(f"{'REAL' if ex.real else 'Pretend'} account ${ex.equity():,.2f}. Holding {words(st['size']) if st.get('joined') else 'cash'}.")
         fine(); report(st)
     except Stop as e: say(f"No trade this time: {e}."); trouble(e); report(st, e)
@@ -451,7 +456,7 @@ def ask(q, ok=lambda x: True, hint="Please try again."):
 def holding(st): return bool(st and (st.get("holds") or st.get("goal") or st.get("pending") or st.get("last")))
 def setup():
     c = settings()
-    if str(c["real_money"]).lower() == "yes" and holding(read("state.json")):
+    if str(c["real_money"]).lower() == "yes" and (holding(read("state.json")) or holding(read("rehearsal.json"))):
         print("\nThis bot is in a REAL trade, so nothing about the trading can be changed now. Only the phone messages can.\nTo change more, type close first.\n")
         if ask("Messages on your phone? Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes": c["phone_alerts"] = c["phone_alerts"] or "bot-" + secrets.token_urlsafe(18); print(f"Subscribe in the ntfy app to: {c['phone_alerts']}")
         else: c["phone_alerts"] = ""
@@ -524,6 +529,37 @@ def order_test(ex, say_ok=None):
         say(f"  {n}: right")
     return before - ex.equity()
 
+PLAY = (4.0, 3.22, 2.18, -4.0, -2.77, 0.0)      # the January 2023 long, then the autumn 2026 short
+def play_file(ex): return "rehearsal.json" if ex.real else "pretend_rehearsal.json"
+def tidy(ex):
+    """Closes what a rehearsal left open after a power cut or a lost connection, before the bot does anything else."""
+    n = play_file(ex); st = read(n)
+    if st is None: return
+    finish_close(ex, st, lambda: write(n, st)); os.remove(path(n)); tell("A rehearsal was cut short. Its trade is closed now.")
+
+def rehearse(ex):
+    """A made-up week, sent through the same check() as a real one, with the whole account. What the bot remembers is read back from
+    its file at every step, as after a restart. Whatever goes wrong, the trade is closed. Returns what it cost."""
+    global LABEL
+    n = play_file(ex); now = datetime.now(timezone.utc); before = ex.equity(); st = {}; save = lambda: write(n, st); k = ex.contract(); LABEL = "Rehearsal: "
+    try:
+        for i, size in enumerate((0.0,) + PLAY):
+            t = now + timedelta(days=i); bid, ask = ex.quote(); mid = (bid + ask) / 2; st = read(n, {}) if i else {}
+            page = dict(as_of=f"{t - timedelta(days=1):%Y-%m-%d}", side=(size > 0) - (size < 0), price=mid, ready=True, sizes=dict(rows=[dict(times=TIMES, now=abs(size))]))
+            for go in range(8):
+                try: check(ex, st, t, save, get=lambda: page); break
+                except Stop as e:
+                    if go == 7: raise
+                    say(f"Trying again: {e}"); time.sleep(ex.wait * 5)
+            have, e = ex.position(), ex.equity(); real = have * k["size"] * mid / e
+            if abs(have - st["goal"]) > max(abs(st["goal"]) * .01, k["least"]) or abs(real - size) > .06 + k["least"] * k["size"] * mid / e: raise Halt(f"it should hold {words(size)}, but it holds {real:.2f} times")
+            say(f"  RIGHT  {'in cash' if not size else f'{abs(size) * 100:.0f}% ' + ('long' if size > 0 else 'short')}, and the account shows {have:g} contracts"); time.sleep(ex.wait * 2)
+    except BaseException as e:
+        say(f"The rehearsal stopped: {str(e) or type(e).__name__}. Closing its trade."); st = st or dict(day=None)
+        finish_close(ex, st, save); os.remove(path(n)) if os.path.exists(path(n)) else None; say("Its trade is closed."); raise
+    finally: LABEL = ""
+    os.remove(path(n)); return before - ex.equity()
+
 def main(a):
     if a == "loop":
         import signal as signals; signals.signal(signals.SIGTERM, lambda *_: sys.exit(0))      # a server that stops it lets it tidy up first
@@ -542,6 +578,20 @@ def main(a):
         try:
             if (read(name) or {}).get("holds"): raise Halt("the bot is in a trade. Run the test when it is in cash")
             cost = order_test(ex); say(f"The {'account' if ex.real else 'pretend account'} works. All four orders were filled and read back. The test cost ${max(cost, 0):.3f}."); return True
+        finally: os.remove(p)
+    elif a == "rehearse":
+        import signal as signals; signals.signal(signals.SIGTERM, lambda *_: sys.exit(1))
+        ex, name, _ = account(); st = read(name, {})
+        if holding(st) or st.get("halted") or os.path.exists(path("STOP")): raise Halt("the bot is in a trade or stopped. Rehearse when it is in cash and running")
+        if ex.real and input(f"This sends REAL orders with the whole ${ex.equity():,.2f}, at up to 4 times, for a minute or two. It costs about 1.5% (${ex.equity() * .015:,.2f}), a little more or less as the price moves. Type REHEARSE to go on: ").strip() != "REHEARSE": return False
+        p = lock()
+        try:
+            tidy(ex)
+            if ex.position(): raise Halt("the account already holds a trade")
+            cost = rehearse(ex); tell("The rehearsal went right: opened, cut twice, turned to a short, cut and closed. The account is in cash."); say(f"It cost ${cost:,.2f}."); return True
+        except (Stop, Halt, Refused):
+            if os.path.exists(path(play_file(ex))): tell("The rehearsal's trade is NOT closed yet. The bot goes on trying by itself. You can also close it in MEXC's app.")
+            raise
         finally: os.remove(p)
     elif a == "resume":
         ex, name, _ = account(); st = read(name, {}); have = ex.position()

@@ -331,6 +331,56 @@ class T(unittest.TestCase):
         try:
             B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "x"}); B.phone("hello"); B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "x", "real_money": "yes"}); B.phone("hello"); s.assertEqual(got, ["(Pretend money) hello", "hello"]); B.stopped(); B.stopped(); s.assertEqual(len(got), 3)
         finally: B.urllib.request.urlopen = keep
+    def test_the_rehearsal(s):
+        B.write("state.json", {"holds": 0}); cost = B.rehearse(s.ex); s.assertEqual(s.net(), 0); s.assertEqual([o[0] for o in s.f.orders], [1, 4, 4, 4, 3, 2, 2]); s.assertAlmostEqual(cost, 13, delta=3); s.assertFalse(os.path.exists(B.path("rehearsal.json"))); s.assertEqual(B.LABEL, ""); s.assertEqual(B.read("state.json"), {"holds": 0})
+        with open(B.path("trades.csv")) as f: s.assertEqual(f.read().count("Rehearsal: "), 7)
+        s.assertAlmostEqual(s.f.orders[0][1] * 1e-4 * s.f.price / 1000, 4, delta=.02)
+    def test_a_rehearsal_that_fails_is_closed(s):
+        real = s.ex.order
+        for at in range(1, 7):
+            for how in (B.Refused("9: no"), KeyboardInterrupt(), SystemExit(1), B.Halt("x")):
+                n = [0]
+                def boom(*a):
+                    n[0] += 1
+                    if n[0] == at: raise how
+                    return real(*a)
+                s.ex.order = boom
+                try: B.rehearse(s.ex)
+                except (B.Stop, type(how)): pass
+                if os.path.exists(B.path("rehearsal.json")):      # nobody knows whether the last order went out, so the bot closes it ten minutes later
+                    st = B.read("rehearsal.json"); st["last"]["time"] -= 700; B.write("rehearsal.json", st); s.ex.order = real; B.tidy(s.ex)
+                s.assertEqual(s.f.pos, {1: 0, 2: 0}); s.assertFalse(os.path.exists(B.path("rehearsal.json"))); s.assertEqual(B.LABEL, "")
+        s.ex.order = real
+    def test_a_rehearsal_cut_by_a_power_cut_is_closed_by_the_bot(s):
+        keep = B.finish_close, B.account
+        def dead(*a): raise B.Stop("no power")
+        real = s.ex.order; n = [0]
+        def boom(*a):
+            r = real(*a); n[0] += 1
+            if n[0] == 5: raise KeyboardInterrupt
+            return r
+        s.ex.order = boom; B.finish_close = dead
+        try: s.assertRaises(B.Stop, B.rehearse, s.ex)
+        finally: B.finish_close = keep[0]; s.ex.order = real
+        s.assertLess(s.net(), 0); s.assertTrue(os.path.exists(B.path("rehearsal.json"))); B.account = lambda: (s.ex, "state.json", 1000); g = B.signal; B.signal = lambda *a: dict(day="x", size=0.0, price=s.f.price)
+        try: B.once()
+        finally: B.account = keep[1]; B.signal = g
+        s.assertEqual(s.net(), 0); s.assertFalse(os.path.exists(B.path("rehearsal.json"))); s.assertEqual(B.read("state.json")["holds"], 0); s.assertIsNone(B.read("state.json").get("halted"))
+    def test_the_rehearsal_command(s):
+        import builtins; keep = B.account, builtins.input; B.account = lambda: (s.ex, "state.json", 1000)
+        try:
+            builtins.input = lambda q="": "no"; s.assertFalse(B.main("rehearse")); s.assertEqual(s.f.orders, []); builtins.input = lambda q="": "REHEARSE"; s.assertTrue(B.main("rehearse")); s.assertEqual(s.net(), 0)
+            B.write("state.json", {"holds": 5}); s.assertRaises(B.Halt, B.main, "rehearse"); B.write("state.json", {}); open(B.path("STOP"), "w").close(); s.assertRaises(B.Halt, B.main, "rehearse"); s.assertFalse(os.path.exists(B.path("running.lock")))
+        finally: B.account, builtins.input = keep
+    def test_the_rehearsal_with_a_bad_connection(s):
+        real = s.ex.order; random.seed(2)
+        def bad(*a): s.f.lose = random.random() < .3; s.f.fill = random.choice((1.0, .7)); s.f.lag = random.randint(0, 2); return real(*a)
+        s.ex.order = bad
+        for _ in range(15):
+            try: B.rehearse(s.ex)
+            except B.Stop: s.f.lose = 0; s.f.lag = 0; B.tidy(s.ex) if os.path.exists(B.path("rehearsal.json")) else None
+            s.assertEqual(s.net(), 0)
+        s.ex.order = real
     def test_two_copies(s):
         p = B.lock()
         with open(p, "w") as f: f.write(str(os.getpid()))
