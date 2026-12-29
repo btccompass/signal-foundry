@@ -169,7 +169,7 @@ def odd(A, seen):
 
 def steady(ex, wait, tries=12):
     """The account once it has read the same three times in a row. None if it never does."""
-    old = []; same = lambda x, y: x["ci"] == y["ci"] and x["cs"] == y["cs"] and abs(coins(x) - coins(y)) < 2e-6 and abs(money(x) - money(y)) < .02 and abs(x["btc"] - y["btc"]) < 2e-6 and abs(x["usdt"] - y["usdt"]) < .02
+    old = []; same = lambda x, y: x["ci"] == y["ci"] and x["cs"] == y["cs"] and abs(coins(x) - coins(y)) < max(2e-6, .001 * coins(x) * (x["ci"] > 0)) and abs(money(x) - money(y)) < max(.02, .001 * money(x) * (x["cs"] > 0)) and abs(x["btc"] - y["btc"]) < 2e-6 and abs(x["usdt"] - y["usdt"]) < .02
     for _ in range(tries):
         old = (old + [ex.look()])[-3:]
         if len(old) == 3 and same(old[0], old[1]) and same(old[1], old[2]): return old[2]
@@ -179,12 +179,18 @@ def look(ex, st, save, mid):
     """The account, believed only when it fits with what the last confirmed order left. One old or empty answer must never cause a second order, a false "all done" or a false alarm."""
     for _ in range(5):
         A = ex.look(); why = odd(A, st["seen"]) if st.get("seen") else None
-        if not why: st.pop("odd", None); st["seen"] = snap(A); return A
+        q = st.get("seen")
+        if not why and q and (coins(A) > q["coins"] * 1.003 + 2e-5 or money(A) > q["money"] * 1.003 + 1):      # more than before: a deposit, or one wallet that is a moment behind the other
+            A = steady(ex, ex.wait * 2)
+            if not A: raise Stop("the account does not give a clear answer yet")
+            why = odd(A, q)
+            if not why: st.pop("odd", None); st["seen"] = dict(snap(A), base=q.get("base") or q); save(); return A
+        if not why: st.pop("odd", None); st["seen"] = dict(snap(A), **({"base": q["base"]} if q and q.get("base") else {})); return A
         time.sleep(ex.wait * 2)
     first = st.setdefault("odd", time.time()); save(); seen = st["seen"]
     if time.time() - first >= B.GONE:
         A = steady(ex, ex.wait * 2)
-        if A and (st.get("closing") or A["ci"] == seen["ci"] and A["cs"] == seen["cs"] and coins(A) * mid + money(A) >= (seen["coins"] * mid + seen["money"]) * .985 - 1.5):      # nothing has left: one coin was only changed for the other
+        if A and (st.get("closing") or seen.get("base") and not odd(A, seen["base"]) or A["ci"] == seen["ci"] and A["cs"] == seen["cs"] and coins(A) * mid + money(A) >= (seen["coins"] * mid + seen["money"]) * .985 - 1.5):      # nothing has left: one coin was only changed for the other
             st.pop("odd"); st["seen"] = snap(A); save(); return A
     if time.time() - first >= 1500: raise Halt(f"{why}. It was changed by hand or liquidated. If that was you, type resume")
     raise Stop(f"{why}. It looks again before doing anything")
@@ -197,18 +203,24 @@ def resolve(ex, st, save):
         st["seen"] = snap(A); st["last"] = None
         if o["kind"] == "futures": k = "coins" if o["sym"] == COIN else "money"; st["seen"][k] -= o["loss"]      # the wallet may show the fee and a loss a moment later
         save()
-    for _ in range(12):
-        A = ex.look(); age = time.time() - o["time"]
-        if age >= B.GONE: break
+    def shown(A, f):
+        """Both sides of the order or transfer are in the account. `f` is how much MEXC says was filled."""
         change = (A[o["key"]] - o["before"]) * o["way"]; near = max(o["qty"] * .003, 1.5e-6 if o["kind"] != "futures" else 1e-6)
-        if o["kind"] == "move":
-            if change >= o["qty"] - near and (A["f" + o["key"]] - A["open_" + o["key"]] - o["other"]) * -o["way"] >= o["qty"] * .97 - 1e-5: return done(A)
-        else:
-            f = ex.traded(o["tag"]) if o["kind"] == "spot" else ex.contract_fate(o["sym"], o["tag"])
-            if f is not None and abs(change - f) <= near and (o["kind"] == "futures" or (o["cash"] - A["usdt"]) * o["way"] >= f * o["price"] * .98 - .02): return done(A)
+        if o["kind"] == "move": return change >= o["qty"] - near and (A["f" + o["key"]] - A["open_" + o["key"]] - o["other"]) * -o["way"] >= o["qty"] * .97 - 1e-5
+        return f is not None and abs(change - f) <= near, (o["kind"] == "futures" or (o["cash"] - A["usdt"]) * o["way"] >= (f or 0) * o["price"] * .98 - .02)
+    whole = lambda x: x if isinstance(x, bool) else all(x)
+    for _ in range(12):
+        A = ex.look(); age = time.time() - o["time"]; f = None if o["kind"] == "move" or age > B.FORGET else ex.traded(o["tag"]) if o["kind"] == "spot" else ex.contract_fate(o["sym"], o["tag"])
+        if whole(shown(A, f)):
+            A = steady(ex, ex.wait, 6)                     # once more, so that no wallet is a moment behind
+            if A and whole(shown(A, f)): return done(A)
+        if age >= B.GONE: break
         time.sleep(ex.wait)
     else: raise Stop("the last order is not settled in the account yet. Nothing more is sent now, and the next check looks again")
-    A = steady(ex, ex.wait * 2); q = st.get("seen")          # after two minutes nothing can still be on its way, so what the account shows three times in a row is what there is
+    A = steady(ex, ex.wait * 2); q = st.get("seen")          # after ten minutes nothing can still be on its way, so what the account shows three times in a row is what there is
+    if A and f is not None and (o["kind"] == "futures" and not whole(shown(A, f)) or not any(shown(A, f))):      # but MEXC says it was filled, and the account does not show it: sending it again could double the trade
+        if time.time() - o["time"] > 1800: raise Halt("MEXC says the last order was filled, but the account does not show it. Look in the app, then type resume")
+        raise Stop("MEXC says the last order was filled, but the account does not show it yet. Nothing more is sent now")
     if A and (not q or coins(A) * o["mid"] + money(A) >= (q["coins"] * o["mid"] + q["money"]) * .9 - 3 - o.get("loss", 0) * (o["mid"] if o.get("sym") == COIN else 1)): return done(A)
     if time.time() - o["time"] > 1800 and A: raise Halt("money seems to have left the account while an order was on its way. If that was you, type resume")
     raise Stop("the account does not give a clear answer yet. Nothing more is sent now, and the next check looks again")
@@ -247,6 +259,8 @@ def step(ex, st, save):
     W = st["want"]; b, a = ex.spot(); mid = (b + a) / 2; A = look(ex, st, save, mid); all_ = A["btc"] + A["fbtc"]
     if A["cs"] and not W["short"]: contracts(ex, st, save, A, PERP, 2, A["cs"], "Close the short"); return True
     if A["ci"] and not W["extra"]: contracts(ex, st, save, A, COIN, 4, A["ci"], "Remove the extra half"); return True
+    if W["extra"] and st.get("more") is not None and A["ci"] > st["more"]: contracts(ex, st, save, A, COIN, 4, A["ci"] - st["more"], "Remove what is too much"); return True
+    if W["short"] and st.get("bet") and (A["cs"] - st["bet"]["n"]) * 1e-4 * mid > DUST: contracts(ex, st, save, A, PERP, 2, A["cs"] - st["bet"]["n"], "Close what is too much"); return True
     if A["fusdt"] > 1 and not W["short"] and not A["cs"]: move(ex, st, save, A, "USDT", A["fusdt"], False); return True
     if not W["own"] or W["half"]:
         if W["half"] and st.get("keep") is None: st["keep"] = all_ / 2 if all_ * mid > DUST else usd(A, mid) / 2 / mid; save()
@@ -309,9 +323,9 @@ def check(ex, st, now, save, version, start=None, get=None):
     try: s = signal(now, version, get)
     except Stop:
         W = st["want"]
+        if W and emergency(ex, st, now, save): return st
         if W and st["pending"]:                            # a decision that is half carried out is finished without the page. An old one is only finished on the way out
             if st["day"] == yesterday(now) or not W["own"] and not W["short"] or A["ci"] and not W["extra"] or A["cs"] and not W["short"]: settle(ex, st, save)
-        elif W and emergency(ex, st, now, save): return st
         raise
     w = s["want"]; first = st["want"] is None; far = abs(mid / s["price"] - 1) > .25; done = st.get("decided") == s["day"] and not st["pending"]
     if first: st.update(skip_extra=w["extra"], skip_short=w["short"])          # one that is already under way was entered at another price, so it waits for the next
@@ -322,11 +336,13 @@ def check(ex, st, now, save, version, start=None, get=None):
     if was["own"] and not w["own"] and not selling(now.date()):                                # the plan never sells everything at this time of the cycle, so one strange page is not enough
         if st.get("doubt") != yesterday(now - timedelta(days=1)) and st.get("doubt_ok") != s["day"]:
             if st.get("doubt") != s["day"]: st["doubt"] = s["day"]; save(); B.tell("The page suddenly says to sell everything, which the plan never does at this time. It waits for the page to say so for a second day.")
-            w = dict(was)
+            w = dict(was, extra=False)
         else: st["doubt_ok"] = s["day"]
     elif w["own"]: st.pop("doubt", None)
     if done and w != was: w = dict(was, extra=was["extra"] and w["extra"], short=was["short"] and w["short"])      # one decision a day. Later the same day, only a borrowed part can still come off
-    if far and adds(w, was): raise Stop(why)               # a crash never blocks the way out, only new trades
+    if far and adds(w, was):                               # a crash or a jump never blocks the way out, only new trades
+        if not was["short"] or w["short"]: raise Stop(why)
+        w = dict(OUT)                                      # the bet on a fall is closed now, and buying waits a day
     if w != st["want"]:
         for k, n in (("half", "keep"), ("short", "bet"), ("extra", "more")):
             if w[k] and not was[k]: st[n] = None

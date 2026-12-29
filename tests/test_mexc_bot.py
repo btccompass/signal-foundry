@@ -300,8 +300,14 @@ class T(unittest.TestCase):
         s.assertEqual(s.net(), 0); s.go(0); s.f.refuse = 2037
         with s.assertRaises(B.Stop): s.go(2)
         s.f.refuse = None
-        with s.assertRaises(B.Stop): B.check(s.ex, s.st, s.now + timedelta(days=2), lambda: None, 1000, down)
-        s.assertEqual(s.net(), 0); s.go(2); s.assertEqual(s.net(), 0); s.go(0); s.go(2); s.assertGreater(s.net(), 390)      # an old decision to buy is dropped, and that trade is not joined late
+        with s.assertRaises(B.Stop): B.check(s.ex, s.st, s.now + timedelta(days=2, hours=7), lambda: None, 1000, down)
+        s.assertEqual((s.net(), s.st["pending"], s.st["size"]), (0, False, 0)); s.go(0); s.assertEqual(s.net(), 0); s.go(2); s.assertGreater(s.net(), 390)      # an old decision to buy is dropped until the page asks for it again
+    def test_the_minutes_after_midnight_never_close_a_good_trade(s):
+        for hour in (0, 7):
+            H.f = s.f = Fake(); s.st = {}; s.now = datetime(2027, 1, 5, 1, tzinfo=timezone.utc); s.go(0); s.go(1); had = s.net(); s.f.refuse = 2005; s.assertRaises(B.Stop, s.go, 1.4); s.f.refuse = None; s.now += timedelta(days=1)
+            old = s.page(1.4, as_of=(s.now - timedelta(days=2)).strftime("%Y-%m-%d")); s.assertRaises(B.Stop, B.check, s.ex, s.st, s.now.replace(hour=hour, minute=5), lambda: None, 1000, old); s.assertEqual(s.net(), had)
+            if hour: s.assertFalse(s.st["pending"]); s.assertAlmostEqual(s.st["size"], 1, delta=.02)
+            s.go(1.4); s.assertAlmostEqual(s.net(), 279, delta=3)
     def test_one_decision_a_day(s):
         again = lambda size: (setattr(s, "now", s.now - timedelta(days=1)), s.go(size)); s.go(0); s.go(2); n = s.net(); k = len(s.f.orders)
         for x in (0.0, 2, 0.0, 2, -2): again(x)
@@ -313,7 +319,7 @@ class T(unittest.TestCase):
     def test_an_order_mexc_loses_sight_of(s):
         s.go(0); fate = s.ex.fate; s.ex.fate = lambda t: None; s.st["x"] = 1
         with s.assertRaises(B.Stop): s.go(2)
-        s.st["last"]["time"] -= 200; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2); s.assertEqual(len(s.f.orders), 1)
+        s.st["last"]["time"] -= 700; s.go(2); s.assertAlmostEqual(s.net(), 400, delta=2); s.assertEqual(len(s.f.orders), 1)
     def test_messages_say_when_it_is_pretend(s):
         got = []; keep = B.urllib.request.urlopen; B.urllib.request.urlopen = lambda q, **k: got.append(q.data.decode()) or io.BytesIO()
         try:
@@ -321,7 +327,17 @@ class T(unittest.TestCase):
         finally: B.urllib.request.urlopen = keep
     def test_two_copies(s):
         p = B.lock()
-        with s.assertRaises(B.Stop): B.lock()
+        with open(p, "w") as f: f.write(str(os.getpid()))
+        os.remove(B.lock())                                # a number that is my own is left over from before a reboot
+        import subprocess
+        for name, alive in (("mexc_bot.py", True), ("other.py", False)):
+            with open(os.path.join(B.HERE, name), "w") as f: f.write("import time; time.sleep(60)")
+            q = subprocess.Popen([sys.executable, os.path.join(B.HERE, name)]); time.sleep(.3)
+            try:
+                with open(p, "w") as f: f.write(str(q.pid))
+                if alive: s.assertRaises(B.Stop, B.lock)
+                else: B.lock()
+            finally: q.kill(); q.wait()
         os.remove(p)
     def test_eight_years_of_answers(s):
         """Every daily answer since 2019 at the real closing prices, with one in ten runs failing somewhere. The account must end where a perfect one ends."""

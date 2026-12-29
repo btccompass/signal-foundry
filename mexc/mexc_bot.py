@@ -224,14 +224,16 @@ def record(st, ex, what, vol, price):
         w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", what, vol, price, st["day"]])
 
 FORGET = 6 * 86400                       # MEXC only looks orders up for seven days
-GONE = 120                              # seconds after which an order MEXC has never heard of cannot still be on its way
+GONE = 600                              # seconds after which an order MEXC has never heard of cannot still be on its way
 def resolve(ex, st, save):
     """Finds out what became of the last order, and waits until the account shows it. Nothing new is sent before that, even after a crash."""
     o = st.get("last")
     if not o: return
+    seen = []
     for _ in range(12):
         f = None if time.time() - o["time"] > FORGET else ex.fate(o["tag"]); have = ex.position()
-        if f is None and time.time() - o["time"] >= GONE: f = max(0.0, min((have - o["before"]) * o["way"], o.get("vol", 0.0)))      # MEXC sometimes loses sight of an order, so the account decides
+        seen = (seen + [have])[-3:]
+        if f is None and time.time() - o["time"] >= GONE and len(seen) == 3 and max(seen) - min(seen) < 1e-6: f = max(0.0, min((have - o["before"]) * o["way"], o.get("vol", 0.0)))      # MEXC sometimes loses sight of an order, so the account decides, once it reads the same three times
         if f is not None:
             want = o["before"] + o["way"] * f
             if abs(have - want) < 1e-6: st.update(last=None, holds=have); save(); return
@@ -305,7 +307,12 @@ def check(ex, st, now, save, start=None, get=None):
     try: s = signal(now, get)
     except Stop as e:
         if st["pending"]:                                  # a decision that is half carried out is finished without the page. An old one is only finished on the way out
-            if st["day"] != (now - timedelta(days=1)).strftime("%Y-%m-%d") and (abs(st["goal"]) > abs(st["holds"]) or st["goal"] * st["holds"] < 0): st.update(goal=0.0, size=0.0, joined=False, skip=1 if st["goal"] > 0 else -1); save()
+            if st["day"] != (now - timedelta(days=1)).strftime("%Y-%m-%d"):
+                if st.get("last"): resolve(ex, st, save)
+                if st["goal"] * st["holds"] < 0: st.update(goal=0.0, size=0.0); save()      # the old trade had to end anyway. The new one waits for the page
+                elif abs(st["goal"]) > abs(st["holds"]):   # an old opening or increase waits for tonight's page. Without one, only that is dropped, never the trade that is there
+                    if now.hour < LATE: raise
+                    st.update(size=st["size"] * st["holds"] / st["goal"], goal=st["holds"], pending=False); save(); raise
             settle(ex, st, save, k); raise
         if emergency(ex, st, now, save, k, e): return st
         raise
@@ -342,6 +349,13 @@ def account():
     if place() in BARRED_CODES: raise Halt(f"this computer is in a country MEXC does not serve ({place()}), so no real orders are sent from it")
     return Real(*keys()), "state.json", float(c["start_money"])
 
+def ours(n):
+    """After a reboot the number in an old lock can belong to another program, or to another of the bots."""
+    try:
+        with open(f"/proc/{n}/cmdline", "rb") as f: c = f.read().decode("utf-8", "replace")
+        return "bot.py" in c and (HERE in c or os.path.realpath(os.readlink(f"/proc/{n}/cwd")) == os.path.realpath(HERE))
+    except OSError: return True
+
 def lock():
     """Two copies must never trade at once. A lock older than ten minutes is left over from a crash."""
     p = path("running.lock")
@@ -350,7 +364,7 @@ def lock():
         if os.name == "posix":
             try:
                 with open(p) as f: n = int(f.read() or 0)
-                if n: os.kill(n, 0); alive_ = age <= 7200
+                if n: os.kill(n, 0); alive_ = age <= 7200 and n != os.getpid() and ours(n)
             except (OSError, ValueError): alive_ = alive_ and not n
         if not alive_: os.remove(p)
     try: d = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY); os.write(d, str(os.getpid()).encode()); os.close(d); return p
