@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29 02:54 UTC",
+ "updated": "2026-12-29 05:02 UTC",
  "as_of": "2026-12-28",
  "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
@@ -10,12 +10,12 @@
   "The main plan says: Stay in cash. The cycle plan says: Buy. 12 of the 17 indicators say cheap."
  ],
  "conditions": [
-  "8 of the 20 checks help Bitcoin, 7 hurt it and 5 are mixed or background.",
+  "7 of the 19 checks help Bitcoin, 7 hurt it and 5 are mixed or background.",
   "Money is mixed: one of the four money checks helps, as of Sunday 27 December 2026.",
   "Bitcoin is cheap, but the trend is still down."
  ],
  "counts": {
-  "good": 8,
+  "good": 7,
   "bad": 7,
   "mixed": 5
  },
@@ -142,13 +142,6 @@
      "text": "0 say expensive. The cycle plan buys at 10 or more cheap."
     },
     {
-     "key": "mvrv",
-     "name": "Price against what holders paid",
-     "now": "0.99 times",
-     "side": "good",
-     "text": "Under 1 means the average holder is losing money. Past lows formed there, though price often fell further first."
-    },
-    {
      "key": "model",
      "name": "Long-run growth line",
      "now": "$76,051",
@@ -262,7 +255,9 @@
  ],
  "wrong": "A daily close below $43,079 would mean the low is not in. The main danger is stocks: a fall of about 22% would take the S&P 500 to its 200-week average, and Bitcoin would probably fall with it.",
  "changed": [],
- "missing": [],
+ "missing": [
+  "what holders paid"
+ ],
  "sides": {
   "season": "good",
   "low": "mixed",
@@ -278,7 +273,6 @@
   "y50": "bad",
   "d200": "bad",
   "votes": "good",
-  "mvrv": "good",
   "model": "good",
   "mood": "good",
   "volume": "mixed",
