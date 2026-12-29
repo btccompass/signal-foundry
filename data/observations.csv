@@ -365,3 +365,6 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-29 21:45 UTC,2026-12-28,us10y,5.04,5.04,%,flat,97,ok,FRED,Benchmark borrowing cost.
 2026-12-29 21:45 UTC,2026-12-28,real10y,2.87,2.87,%,flat,98,ok,FRED,The return on safe assets after inflation. Rising is a headwind for Bitcoin.
 2026-12-29 21:45 UTC,2026-12-28,us2y,4.85,4.85,%,flat,87,ok,FRED,
+2026-12-29 22:40 UTC,2026-12-29,open_interest,33913.8486,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-29 22:40 UTC,2026-12-29,stablecoins,278.7482,279.096,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-29 22:40 UTC,2026-12-29,curve,0.22,0.19,pp,up,52,ok,FRED,"Below zero has often come before recessions, with long and variable lags."
