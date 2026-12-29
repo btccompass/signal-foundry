@@ -227,7 +227,7 @@ def resolve(ex, st, save):
 
 def send(ex, st, save, act, what, **o):
     """Writes the order down first, then sends it. A refusal clears it. No answer leaves it for `resolve`."""
-    tag = f"sfh-{int(time.time())}-{secrets.token_hex(4)}"; b, a = ex.spot(); st["last"] = dict(o, tag=tag, time=time.time(), mid=(a + b) / 2); save()
+    tag = secrets.token_hex(12); b, a = ex.spot(); st["last"] = dict(o, tag=tag, time=time.time(), mid=(a + b) / 2); save()
     try: act(tag); B.say(what + ("" if ex.real else " (pretend)")); B.record(st, ex, what, o["qty"], o.get("price", ""))
     except Stop as e: B.say(f"No clear answer, so checking the account: {e}")
     except Refused as e:

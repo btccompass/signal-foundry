@@ -263,7 +263,7 @@ def settle(ex, st, save, k):
         bid, ask = ex.quote(); closing = have != 0 and (have * want <= 0 or abs(want) < abs(have))
         vol = abs(have) if closing and have * want <= 0 else abs(gap); up = have < 0 if closing else want > 0
         side = (2 if have < 0 else 4) if closing else (1 if want > 0 else 3)
-        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = f"sf3x-{int(time.time())}-{secrets.token_hex(4)}"; st["last"] = dict(tag=tag, vol=vol, before=have, way=1 if side in (1, 2) else -1, time=time.time()); save()
+        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = secrets.token_hex(12); st["last"] = dict(tag=tag, vol=vol, before=have, way=1 if side in (1, 2) else -1, time=time.time()); save()
         what = {1: "Buy", 2: "Close short", 3: "Short", 4: "Sell"}[side]
         try: ex.order(side, vol, price, tag); say(f"{what} {vol * k['size']:.4f} BTC at about ${ask if up else bid:,.0f}{'' if ex.real else ' (pretend)'}"); record(st, ex, what, vol, price)
         except Stop as e: say(f"No clear answer to the order, so checking the account: {e}")
