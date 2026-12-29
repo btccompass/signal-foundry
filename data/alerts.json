@@ -1,6 +1,12 @@
 [
  {
   "date": "2026-12-29",
+  "level": "high",
+  "metric": "thesis",
+  "text": "The thesis changed from “Downtrend” to “Downtrend, historically cheap: possible bottom, not confirmed”"
+ },
+ {
+  "date": "2026-12-29",
   "level": "data",
   "metric": "dvol",
   "text": "Implied volatility (DVOL) could not be collected"
