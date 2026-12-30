@@ -21,5 +21,10 @@
  ],
  "trades": [],
  "open": null,
- "over": null
+ "over": null,
+ "was": [
+  0.0,
+  1000.0,
+  48372.95
+ ]
 }
