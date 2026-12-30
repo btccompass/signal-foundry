@@ -381,6 +381,12 @@ class T(unittest.TestCase):
             except B.Stop: s.f.lose = 0; s.f.lag = 0; B.tidy(s.ex) if os.path.exists(B.path("rehearsal.json")) else None
             s.assertEqual(s.net(), 0)
         s.ex.order = real
+    def test_a_computer_that_is_on_part_of_the_day(s):
+        got = []; keep = B.phone; B.phone = lambda t, end="", method="POST", **h: got.append((t, h.get("In"))) or True
+        try:
+            B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "x"}); B.alive(0); s.assertEqual(got[-1][1], "3h"); B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "x", "computer_is_on": "part of the day"}); B.alive(0); s.assertEqual(got[-1][1], "25h"); s.assertIn("turn it on", got[-1][0])
+            n = len(got); B.fine(0); B.trouble("x", 22 * 3600); s.assertEqual(len(got), n); B.trouble("x", 31 * 3600); s.assertEqual(len(got), n + 1)
+        finally: B.phone = keep
     def test_two_copies(s):
         p = B.lock()
         with open(p, "w") as f: f.write(str(os.getpid()))

@@ -59,14 +59,18 @@ def tell(t):
     """Says it, and sends it to the phone if that was set up. Never an amount of money, because the message goes through a free public service."""
     say(t); phone(t)
 def quiet_id(): return "/still-running" + "".join(c for c in str((read("settings.json") or {}).get("version") or "") if c.isalnum())     # every bot has its own warning, so one that runs cannot hide one that does not
+def part_time():
+    """True on a home computer that is only on for a few hours a day."""
+    return str((read("settings.json") or {}).get("computer_is_on") or "").lower().startswith("part")
 def alive(last):
     """Leaves a warning with the message service that goes out in 3 hours, and pushes it back every half hour. If this computer goes silent, nothing pushes it back."""
     if time.time() - last < BEAT: return last
+    if part_time(): return time.time() if phone("The computer has not been on for a day. Please turn it on, so today's decision can be made.", quiet_id(), In="25h") else last
     return time.time() if phone("The computer has been silent for 3 hours. It may be off, asleep or offline. An open trade is not being watched.", quiet_id(), In=SILENT) else last
 def trouble(why, now=None):
     """A check that did not work. The phone is told after LATE hours without a good one, and then once a day."""
     t = time.time() if now is None else now; a = read("alive.json", {}); a.setdefault("ok", t)
-    if t - a["ok"] >= LATE * 3600 and t - a.get("told", 0) >= 86400: a["told"] = t; tell(f"No working check for {(t - a['ok']) / 3600:.0f} hours: {why}. It keeps trying.")
+    if t - a["ok"] >= (30 if part_time() else LATE) * 3600 and t - a.get("told", 0) >= 86400: a["told"] = t; tell(f"No working check for {(t - a['ok']) / 3600:.0f} hours: {why}. It keeps trying.")
     write("alive.json", a)
 def fine(now=None):
     a = read("alive.json", {}); write("alive.json", {"ok": time.time() if now is None else now})
@@ -472,6 +476,7 @@ def setup():
     if ask("Messages on your phone when something changes, or when the bot or this computer stops working? They hold no amounts. Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes":
         c["phone_alerts"] = c["phone_alerts"] or "d-" + secrets.token_urlsafe(18); print(f"\nInstall the free app ntfy, tap +, and subscribe to this exact name:\n   {c['phone_alerts']}\nKeep the name to yourself.\n"); write("settings.json", c); input("Press Enter when you have done that, and a test message is sent: "); print("Sent. If nothing arrives within a minute, check the name.\n" if phone("Test: messages work.") else "It could not be sent. Check the internet connection and run the setup again.\n")
     else: c["phone_alerts"] = ""
+    if os.name == "nt": c["computer_is_on"] = "part of the day" if ask("Is this computer on all day, or only for a few hours? Type all or part:", lambda x: x.lower() in ("all", "part")).lower() == "part" else "all day"
     write("settings.json", c)
     if real:
         main("keys")
@@ -568,7 +573,7 @@ def main(a):
         try:
             while True: once(); last = alive(last); time.sleep(900)
         except KeyboardInterrupt:
-            phone("", quiet_id(), "DELETE"); say("Stopped by you. Nothing watches the trade until it is started again.")
+            None if part_time() else phone("", quiet_id(), "DELETE"); say("Stopped by you. Nothing watches the trade until it is started again.")
     elif a == "setup": setup()
     elif a == "quiet": phone("", quiet_id(), "DELETE")            # stopped on purpose, so no warning that it went silent
     elif a == "test":
