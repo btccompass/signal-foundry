@@ -240,7 +240,7 @@ class T(unittest.TestCase):
         with s.assertRaises(B.Stop): s.go(2)
         s.f.status = None; s.go(2); n = len(s.f.orders); s.f.refuse = 510                                   # busy while closing: no alarm, and it goes on later
         with s.assertRaises(B.Stop): s.go(0)
-        s.assertNotIn("halted", s.st); s.assertEqual(len(s.f.orders), n); s.f.refuse = None; s.st["last"]["time"] -= 61; s.go(0); s.assertEqual(s.net(), 0)
+        s.assertNotIn("halted", s.st); s.assertEqual(len(s.f.orders), n); s.f.refuse = None; s.st["last"]["time"] -= 121; s.go(0); s.assertEqual(s.net(), 0)
     def test_it_switches_to_hedge_mode_itself(s):
         s.f.mode = 2; s.go(0); s.assertEqual(s.f.mode, 1); s.go(1); s.assertGreater(s.net(), 0)
         H.f = s.f = Fake(); s.f.mode = 2; s.f.pos[1] = 3; s.st = {}
@@ -432,6 +432,51 @@ class T(unittest.TestCase):
         s.told(); s.watch(0); s.watch(2, 50000); s.f.pos = {1: 0, 2: 0}; s.f.cash = s.f.equity(); s.st["holds"] = 0.0; s.f.price = 53000; B.score(s.ex, s.st); a = B.read("score.json"); s.assertTrue(any("size does not match" in w[1] for w in a["warnings"])); s.assertTrue(any("behind the plan" in w[1] for w in a["warnings"])); n = len(a["warnings"]); B.score(s.ex, s.st); s.assertEqual(len(B.read("score.json")["warnings"]), n)
     def test_a_trade_under_way_at_the_start_is_not_counted(s):
         s.told(); s.watch(3, 50000); a = s.watch(3, 60000); s.assertEqual((a["v"], a["ratio"], a.get("warnings")), (1.0, 1.0, None)); s.watch(0, 60000); a = s.watch(2, 60000); s.assertEqual(a["k"], 2); s.assertIsNone(a.get("warnings"))
+    def test_a_smaller_long_never_buys(s):
+        s.told(); s.watch(0); s.watch(3, 50000); n = s.net(); s.watch(3, 75000); a = s.watch(2.5, 80000); s.assertEqual(s.net(), n); s.assertEqual(len(s.f.orders), 1); s.assertFalse(s.st["pending"]); s.assertEqual(a.get("warnings", []), []); s.assertAlmostEqual(a["ratio"], 1, delta=.01)      # 3 times has shrunk to about 1.7 by itself, so 2.5 would be a purchase
+        s.watch(1, 80000); s.assertLess(s.net(), n); s.assertGreater(s.net(), 0); s.watch(-2, 78000); m = s.net(); s.watch(-3, 78000); s.assertLess(s.net(), m)      # a real cut still sells, and a short may still grow
+    def test_a_half_filled_opening_is_still_finished_after_a_cut(s):
+        s.go(0); s.f.fill = .05
+        try: s.go(3)
+        except B.Stop: pass
+        s.f.fill = 1; half = s.net(); s.assertTrue(s.st["pending"]); s.go(2.4); s.assertGreater(s.net(), half); s.assertAlmostEqual(s.net() * 1e-4 * s.f.price / s.f.equity(), 2.4, delta=.03)
+    def lev(s): return s.net() * 1e-4 * s.f.price / s.f.equity()
+    def real(s, size, real): return lambda: {**(p := s.page(size)()), "sizes": dict(rows=[{**r, "real": real} for r in p["sizes"]["rows"]])}
+    def on(s, get): B.check(s.ex, s.st, s.now, lambda: B.write("state.json", s.st), 1000, get); s.now += timedelta(days=1)
+    def test_someone_late_opens_at_what_the_plan_holds_now(s):
+        s.go(0); s.on(s.real(4, 1.85)); s.assertAlmostEqual(s.lev(), 1.85, delta=.02); n = s.net(); s.on(s.real(4, 1.9)); s.assertEqual(s.net(), n); s.on(s.real(2.4, 1.85)); s.assertEqual(s.net(), n)
+        s.on(s.real(3, 1.85)); s.assertAlmostEqual(s.net(), n, delta=6)                    # the page going back up does not buy up to the bigger size either
+        for bad in (0, 4.5, -1): s.assertRaises(B.Stop, B.signal, s.now, s.real(4, bad))
+    def test_an_opening_that_waited_is_worked_out_again(s):
+        s.go(0); s.f.refuse = 2005; s.assertRaises(B.Stop, s.go, 4); s.f.refuse = None; s.f.price *= 1.15; s.go(4); s.assertLess(abs(s.lev()), 4.03); s.assertGreater(s.lev(), 3.9)
+        for fall in (.94, .92):
+            H.f = s.f = Fake(); s.st = {}; s.go(0); s.go(4); s.f.refuse = 510; s.assertRaises(B.Stop, s.go, -4); s.f.refuse = None; s.st["last"]["time"] -= 700; s.f.price *= fall; s.go(-4); s.assertAlmostEqual(s.lev(), -4, delta=.04); s.assertFalse(s.st["pending"])
+    def test_an_empty_answer_never_counts_as_closed(s):
+        real = s.ex.position
+        for k in (1, 2, 3, 5):
+            s.f.pos[1] = 790; s.f.avg[1] = s.f.price; q = [0.0] * k; s.ex.position = lambda: q.pop(0) if q else real(); st = dict(day="x", size=4.0, holds=790.0, goal=790.0, pending=False); f = lambda: B.finish_close(s.ex, st, lambda: None)
+            s.assertRaises(B.Stop, f); s.assertEqual(s.net(), 790); f(); s.assertEqual(s.net(), 0)
+    def test_a_rehearsal_never_closes_somebody_elses_trade(s):
+        s.f.pos[1] = 100; s.f.avg[1] = s.f.price; s.assertRaises(B.Halt, B.rehearse, s.ex); s.assertEqual((s.net(), s.f.orders), (100, [])); s.assertFalse(os.path.exists(B.path("rehearsal.json")))
+    def test_an_order_that_is_still_live_is_never_sent_again(s):
+        s.go(0); pr = s.ex.private; sent = []; s.ex.order = lambda *a: sent.append(a); s.ex.private = lambda m, p, x=None: dict(state=2, dealVol=0) if p.startswith("order/external") else pr(m, p, x)
+        s.assertRaises(B.Stop, s.go, 2); s.st["last"]["time"] -= 700; s.assertRaises(B.Stop, s.go, 2); s.assertEqual(len(sent), 1)
+    def test_a_live_closing_order_never_traps_the_exit(s):
+        s.go(0); s.go(3); order, pr = s.ex.order, s.ex.private; s.ex.order = lambda *a: None; s.ex.private = lambda m, p, x=None: dict(state=2, dealVol=0) if p.startswith("order/external") else pr(m, p, x)
+        s.assertRaises(B.Stop, s.go, 0); s.assertGreater(s.net(), 0); s.st["last"]["time"] -= 700; s.ex.order = order; s.ex.private = lambda m, p, x=None: dict(state=2, dealVol=0) if p.startswith("order/external") and not s.f.book.get(p.split("/")[-1]) else pr(m, p, x); s.go(0); s.assertEqual(s.net(), 0)
+    def test_an_empty_wallet_answer_decides_nothing(s):
+        real = s.ex.equity; zero = lambda: 0.0
+        for a, b in ((0, 3), (3, 2), (-3, -2)):
+            H.f = s.f = Fake(); s.st = {}; s.ex.equity = real; s.go(0); s.go(a) if a else None; n = s.net(); s.ex.equity = zero; s.assertRaises(B.Stop, s.go, b); s.assertEqual(s.net(), n); s.ex.equity = real; s.go(b); s.assertAlmostEqual(s.lev(), b, delta=.03)
+        s.ex.equity = zero; s.go(0); s.assertEqual(s.net(), 0); s.ex.equity = real; pr = s.ex.private; s.ex.private = lambda m, p, x=None: [] if p == "account/assets" else pr(m, p, x); s.assertRaises(B.Stop, s.ex.equity)      # an exit never waits for the wallet
+    def test_money_in_or_out_during_a_trade(s):
+        s.told(); s.watch(0); s.watch(3, 50000); s.f.cash += 500; a = s.watch(3, 50000); s.assertAlmostEqual(a["ratio"], 1, delta=.01); s.f.cash -= 600; a = s.watch(3, 50500); s.assertAlmostEqual(a["ratio"], 1, delta=.03); s.assertFalse([x for x in a["warnings"] if "behind" in x[1]])
+    def test_a_second_cut_after_an_unknown_one(s):
+        s.go(0); s.go(3); f = s.ex.fate; s.f.lose = 1; s.ex.fate = lambda t: None; s.assertRaises(B.Stop, s.go, 2); n = s.net(); s.ex.fate = f; s.f.price *= 1.3; s.go(1.9); s.assertEqual(s.net(), n)
+    def test_a_lock_belongs_to_one_copy(s):
+        p = B.lock(); os.utime(p, (time.time() - 500,) * 2); B.beat(); s.assertLess(time.time() - os.path.getmtime(p), 5)
+        with open(p, "w") as f: f.write("1")
+        os.utime(p, (time.time() - 500,) * 2); B.beat(); s.assertGreater(time.time() - os.path.getmtime(p), 400); B.unlock(p); s.assertTrue(os.path.exists(p)); os.remove(p)
     def test_a_missed_day_is_reported(s):
         s.told(); s.watch(0); s.now += timedelta(days=2); a = s.watch(0); s.assertIn("2 days were missed", a["warnings"][-1][1]); s.assertEqual(len(a["warnings"]), 1); s.assertEqual(len(s.watch(0)["warnings"]), 1)
     def test_the_comparison_can_never_stop_a_trade(s):
@@ -464,7 +509,7 @@ class T(unittest.TestCase):
         random.seed(4); s.f.spread = 1e-9; eq, q, k, last = money, 0.0, 0.0, rows[0][1]; off = 0
         for day, price, size in rows:
             s.f.price = price; s.now = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1, hours=1); eq += q * (price - last); last = price
-            if abs(size - k) > 5e-4: n = size * eq / price; eq -= abs(n - q) * price * .0008; q, k = n, size
+            if abs(size - k) > 5e-4: n = size * eq / price; n = min(n, q) if n > 0 and q > 0 else n; eq -= abs(n - q) * price * .0008; q, k = n, size
             for _ in range(8):
                 bad = random.random(); s.f.lose = bad < .03; s.f.status = 500 if .03 < bad < .06 else None; s.f.fill = .6 if .06 < bad < .1 else 1.0
                 try: B.check(s.ex, s.st, s.now, lambda: B.write("state.json", s.st), 1000, s.page(size)); break

@@ -170,7 +170,9 @@ class Real(Market):
             say("The account was switched to Hedge Mode.")
         if s.private("GET", "order/list/open_orders", {"page_num": 1, "page_size": 20}): raise Halt("there are open orders this bot did not place. Use a separate account for it")
     def equity(s):
-        d = s.private("GET", "account/assets"); return next((float(x["equity"]) for x in d if x["currency"] == "USDT"), 0.0)
+        d = s.private("GET", "account/assets"); e = next((float(x["equity"]) for x in d or [] if x["currency"] == "USDT"), None)
+        if e is None: raise Stop("MEXC shows no USDT in the futures wallet")
+        return e
     def position(s):
         net = 0.0; sides = set()
         for x in s.private("GET", "position/open_positions") or []:
@@ -186,11 +188,12 @@ class Real(Market):
         return s.private("POST", "order/create", x)
     def fate(s, tag):
         """How many contracts of an order were filled. None while that is not known, or if MEXC has never heard of it."""
+        s.live = False
         try: d = s.private("GET", f"order/external/{SYMBOL}/{tag}")
         except Refused as e:
             if str(e).startswith("2040") or "not exist" in str(e).lower(): return None
             raise Stop(f"MEXC would not say what became of the last order ({e})")
-        num = lambda k: float(d.get(k) or 0)
+        num = lambda k: float(d.get(k) or 0); s.live = bool(d) and int(d["state"]) not in (3, 4, 5)      # MEXC knows it and has not finished it
         s.deal = dict(tag=tag, price=num("dealAvgPrice"), fee=num("takerFee") + num("makerFee")) if d else None
         return float(d["dealVol"]) if d and int(d["state"]) in (3, 4, 5) else None
     wait = 2.0
@@ -223,17 +226,23 @@ def signal(now, get=None):
     try: m = (get or (lambda: http("GET", f"{SIGNAL}?t={int(now.timestamp())}")))()
     except Halt: raise Stop("the page refused the connection")
     try:
-        day = datetime.strptime(m["as_of"], "%Y-%m-%d").replace(tzinfo=timezone.utc); row = next(r for r in m["sizes"]["rows"] if r["times"] == TIMES); side, size, price, ready = int(m["side"]), float(row["now"]), float(m["price"]), m["ready"]
+        day = datetime.strptime(m["as_of"], "%Y-%m-%d").replace(tzinfo=timezone.utc); row = next(r for r in m["sizes"]["rows"] if r["times"] == TIMES); side, size, price, ready = int(m["side"]), float(row["now"]), float(m["price"]), m["ready"]; real = float(row.get("real", size))
     except (KeyError, StopIteration, TypeError, ValueError): raise Stop("the page's data has a form this bot does not know")
     if day.date() != (now - timedelta(days=1)).date(): raise Stop(f"the page's last answer is for {m['as_of']}, not for the day that just ended")
     if not ready: raise Stop("today's answer is not final yet")
-    if side not in (-1, 0, 1) or not 0 <= size <= MOST + 1e-9 or (side == 0) != (size == 0): raise Stop("the page's answer does not make sense")
-    return dict(day=m["as_of"], size=round(side * size, 3), price=price)
+    if side not in (-1, 0, 1) or not 0 <= size <= MOST + 1e-9 or (side == 0) != (size == 0) or not 0 <= real <= size + 1e-9 or (size == 0) != (real == 0): raise Stop("the page's answer does not make sense")
+    return dict(day=m["as_of"], size=round(side * size, 3), aim=round(side * real, 3), price=price)      # aim: what the plan's own trade is today. A long that made money has shrunk by itself, and whoever opens late opens at that
 
 # ---------- one check ----------
 def goal(size, equity, mid, k):
     """How many contracts make the trade `size` times the money. Rounded down, so it never goes over."""
     n = math.floor(abs(size) * equity / (mid * k["size"]) / k["step"] + 1e-9) * k["step"]; return math.copysign(n, size) if n >= k["least"] else 0.0
+
+def money(ex):
+    """The money a size is worked out from. An empty answer must never turn into a decision to hold nothing."""
+    e = ex.equity()
+    if not e > 0: raise Stop("the account shows no money")
+    return e
 
 def words(size): return "cash" if not size else f"a {'long' if size > 0 else 'short'} of {abs(size):.2f} times the money"
 
@@ -242,7 +251,7 @@ def record(st, ex, what, vol, price):
     with open(p, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if new: w.writerow(["time_utc", "what", "contracts", "limit_price", "answer_for"])
-        w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", LABEL + what, vol, price, st["day"]])
+        w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", LABEL + what, vol, price, st.get("day")])
 
 # ---------- what we got against what the plan expected ----------
 # This only watches. Whatever goes wrong in here can never stop or change a trade.
@@ -265,7 +274,7 @@ def filled(ex, st, o, vol):
         if LABEL: return
         st.setdefault("fills", []).append([round(late, 1), round(moved, 3), None if worse is None else round(worse, 3)]); st["fills"] = st["fills"][-40:]; bad = []
         if late > SLOW and st.get("goal"): bad.append(f"it was {late / 60:.1f} hours after the day closed")
-        if moved > MOVED: bad.append(f"the price had moved {moved:.1f}% against us since the close")
+        if moved > MOVED and pg["day"] == st.get("day", pg["day"]): bad.append(f"the price had moved {moved:.1f}% against us since the close")
         if worse is not None and worse > POOR: bad.append(f"the price was {worse:.2f}% worse than the one on the screen")
         if bad: warn(ex, "An order went through, but " + " and ".join(bad) + ".")
     except Exception as e: say(f"(the order could not be written down: {type(e).__name__} {str(e)[:60]})")
@@ -293,14 +302,19 @@ def score(ex, st):
             a["v"] += a["q"] * (pg["price"] - a["last"]) - abs(a["q"]) * a["last"] * (PLAN_LONG if a["q"] > 0 else PLAN_SHORT) * days / 365; a["last"] = pg["price"]; a["day"] = pg["day"]
             if a["wait"] and sign(pg["size"]) != a["wait"]: a["wait"] = 0      # a trade that was under way at the start is not ours, and not the perfect account's either
             size = 0.0 if a["wait"] else pg["size"]; before = a["v"]
-            if abs(size - a["k"]) > 5e-4: q = size * a["v"] / pg["price"]; a["v"] -= abs(q - a["q"]) * pg["price"] * PLAN_FEE; turned = sign(size) != sign(a["k"])
+            if abs(size - a["k"]) > 5e-4: q = (pg.get("aim", size) if size else 0.0) * a["v"] / pg["price"]; q = min(q, a["q"]) if q > 0 and a["q"] > 0 else q; a["v"] -= abs(q - a["q"]) * pg["price"] * PLAN_FEE; turned = sign(size) != sign(a["k"])
             else: q, turned = a["q"], False
             if turned:
                 if a["open"]: a["over"] = dict(a["open"], end=pg["day"], plan=round((a["v"] / a["open"]["v0"] - 1) * 100, 1))
                 a["open"] = dict(start=pg["day"], side=sign(size), v0=a["v"] if a["k"] else before, i0=None if a["k"] else a["idx"]) if size else None      # after a turn, the new trade starts from what the old one left
             a.update(q=q, k=size)
         ideal = a["v"] + a["q"] * (mid - a["last"]); mine = have * k["size"] * mid / eq; want = a["q"] * mid / ideal; off = abs(mine - want) > max(SHAPE * max(1.0, abs(want)), 1.5 * k["least"] * k["size"] * mid / eq)
-        if a["ratio"] is None or a.pop("again", None): a["ratio"] = a["ratio"] or 1.0; a["unit"] = a["ratio"] * ideal / eq
+        was = a.get("was"); fresh = a["ratio"] is None or a.pop("again", None)
+        if was and not fresh and a["sent"] == st.get("sent", 0) and have == was[0]:                      # no order since the last look, so the money can only have moved with the price. Anything more was put in or taken out
+            due = was[1] + have * k["size"] * (mid - was[2])
+            if due > 0 and abs(eq / due - 1) > .02: a["unit"] *= due / eq
+        a["was"] = [have, eq, mid]
+        if fresh: a["ratio"] = a["ratio"] or 1.0; a["unit"] = a["ratio"] * ideal / eq
         ratio = eq * a["unit"] / ideal
         if a["sent"] == st.get("sent", 0) and not off and abs(ratio / a["ratio"] - 1) > .015: a["unit"] *= a["ratio"] / ratio; ratio = a["ratio"]      # nothing was traded and the size is right, so money went in or out
         a.update(ratio=ratio, sent=st.get("sent", 0), idx=eq * a["unit"], best=max(a["best"], ratio))
@@ -322,7 +336,7 @@ def versus(ex):
 
 FORGET = 6 * 86400                       # MEXC only looks orders up for seven days
 GONE = 600                              # seconds after which an order MEXC has never heard of cannot still be on its way
-def gone(o): return time.time() - o["time"] >= (60 if o.get("busy") else GONE)      # one that MEXC turned away for being too busy: it is still asked about for a minute, because that answer could be wrong
+def gone(o): return time.time() - o["time"] >= (120 if o.get("busy") else GONE)      # one that MEXC turned away for being too busy: it is still asked about for two minutes, because that answer could be wrong
 def resolve(ex, st, save):
     """Finds out what became of the last order, and waits until the account shows it. Nothing new is sent before that, even after a crash."""
     o = st.get("last")
@@ -331,11 +345,11 @@ def resolve(ex, st, save):
     for _ in range(12):
         f = None if time.time() - o["time"] > FORGET else ex.fate(o["tag"]); have = ex.position()
         seen = (seen + [have])[-3:]
-        if f is None and gone(o) and len(seen) == 3 and max(seen) - min(seen) < 1e-6: f = max(0.0, min((have - o["before"]) * o["way"], o.get("vol", 0.0)))      # MEXC sometimes loses sight of an order, so the account decides, once it reads the same three times
+        if f is None and not (o.get("opens") and getattr(ex, "live", False)) and gone(o) and len(seen) == 3 and max(seen) - min(seen) < 1e-6: f = max(0.0, min((have - o["before"]) * o["way"], o.get("vol", 0.0)))      # MEXC sometimes loses sight of an order, so the account decides, once it reads the same three times. An opening order that is still live is waited for, or it could double the trade. A closing one never holds up the exit: a second one cannot open anything
         if f is not None:
             want = o["before"] + o["way"] * f
             if abs(have - want) < 1e-6: st.update(last=None, holds=have, sent=st.get("sent", 0) + 1); save(); filled(ex, st, o, f); return
-        time.sleep(ex.wait)
+        beat(); time.sleep(ex.wait)
     if f is not None and time.time() - o["time"] > 1800: raise Halt(f"the last order should have left {want:g} contracts, but the account holds {have:g}")
     raise Stop("the last order is not settled in the account yet. Nothing more is sent now, and the next check looks again")
 
@@ -356,12 +370,15 @@ def settle(ex, st, save, k):
     """Sends orders until the account holds the goal. It always looks at what the account really holds first, so a lost answer or a crash cannot double a trade."""
     for i in range(6):
         resolve(ex, st, save); have, want = steady(ex, st, save), st["goal"]
-        gap = want - have
+        if want * st.get("aim", 0.0) > 0 and (not have or have * want > 0 and abs(want) > abs(have)):      # an opening that waited is worked out again from today's price and money, so it can never come out above the page's size
+            bid, ask = ex.quote(); n = goal(st["aim"], money(ex), (bid + ask) / 2, k); want = have if have and abs(n) < abs(have) else n
+            if want != st["goal"]: st["goal"] = want; save()
+        beat(); gap = want - have
         if abs(gap) < k["least"] - 1e-9 or have * want > 0 and abs(gap) <= abs(want) * .01: st["pending"] = False; save(); return True
         bid, ask = ex.quote(); closing = have != 0 and (have * want <= 0 or abs(want) < abs(have))
         vol = abs(have) if closing and have * want <= 0 else abs(gap); up = have < 0 if closing else want > 0
         side = (2 if have < 0 else 4) if closing else (1 if want > 0 else 3)
-        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = secrets.token_hex(12); st["last"] = dict(tag=tag, vol=vol, before=have, way=1 if side in (1, 2) else -1, time=time.time(), seen=ask if up else bid); save()
+        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = secrets.token_hex(12); st["last"] = dict(tag=tag, vol=vol, before=have, way=1 if side in (1, 2) else -1, opens=side in (1, 3), time=time.time(), seen=ask if up else bid); save()
         what = {1: "Buy", 2: "Close short", 3: "Short", 4: "Sell"}[side]
         try: ex.order(side, vol, price, tag); say(f"{what} {vol * k['size']:.4f} BTC at about ${ask if up else bid:,.0f}{'' if ex.real else ' (pretend)'}"); record(st, ex, what, vol, price)
         except Stop as e:
@@ -404,7 +421,7 @@ def check(ex, st, now, save, start=None, get=None):
         st.update(size=0.0, holds=0.0, goal=0.0, pending=False, day=None, joined=False, start=e); save()
     if not st["pending"] and not st.get("last"): steady(ex, st, save)
     if "leaving" in st: leave(ex, st, save, k)
-    try: s = signal(now, get); st["page"] = dict(day=s["day"], price=s["price"], size=s["size"])
+    try: s = signal(now, get); s.setdefault("aim", s["size"]); st["page"] = dict(day=s["day"], price=s["price"], size=s["size"], aim=s["aim"])
     except Stop as e:
         if st["pending"]:                                  # a decision that is half carried out is finished without the page. An old one is only finished on the way out
             if st["day"] != (now - timedelta(days=1)).strftime("%Y-%m-%d"):
@@ -422,13 +439,17 @@ def check(ex, st, now, save, start=None, get=None):
         if not now_ or s["size"] * now_ > 0:
             if st["pending"] and not st["goal"]: settle(ex, st, save, k)      # an exit that was interrupted is finished first
             raise Stop(why)
-        s["size"] = 0.0                                    # the page turned round: the old trade is still closed, and only the new one waits
-    if st.get("decided") == s["day"] and not st["pending"] and not smaller and st["joined"]: s["size"] = now_ if s["size"] * now_ > 0 or not now_ else 0.0      # one decision a day. Later the same day it can only get smaller
+        s["size"] = s["aim"] = 0.0                         # the page turned round: the old trade is still closed, and only the new one waits
+    if st.get("decided") == s["day"] and not st["pending"] and not smaller and st["joined"] and s["size"] != now_: s["size"] = s["aim"] = now_ if s["size"] * now_ > 0 or not now_ else 0.0      # one decision a day. Later the same day it can only get smaller
     if not st["joined"]:                                   # a trade that is already under way is left alone: its size and entry belong to another price
         if s["size"] and (st["day"] is None or s["size"] * st.get("skip", 0) > 0): st.update(skip=s["size"], day=s["day"]); save(); say(f"The page is already in {words(s['size'])}. Waiting for the next new trade."); return st
         st["joined"] = True
     if abs(s["size"] - st["size"]) > 5e-4:
-        st.update(goal=goal(s["size"], ex.equity(), mid, k), size=s["size"], day=s["day"], pending=True); save(); tell(f"New answer: {words(s['size'])}.")
+        if 0 < s["size"] < st["size"] and st.get("last"): resolve(ex, st, save)      # first what the last order really did
+        g = goal(s["aim"], money(ex), mid, k) if s["size"] else 0.0
+        if 0 < s["size"] < st["size"]: g = min(g, max(st["holds"], st["goal"] if st["pending"] else 0.0))      # a smaller long is never a purchase. (The page never makes an open long bigger: a bigger answer means this bot is behind)
+        st.update(goal=g, size=s["size"], aim=s["aim"], day=s["day"], pending=True); save(); tell(f"New answer: {words(s['size'])}.")
+    elif st["pending"] and s["aim"] * st["goal"] > 0: st["aim"] = s["aim"]
     st["day"] = s["day"]
     if st["pending"]: settle(ex, st, save, k)
     st["decided"] = s["day"]; save(); return st
@@ -466,11 +487,28 @@ def lock():
         if os.name == "posix":
             try:
                 with open(p) as f: n = int(f.read() or 0)
-                if n: os.kill(n, 0); alive_ = age <= 7200 and n != os.getpid() and ours(n)
+                if n:
+                    try: os.kill(n, 0)
+                    except PermissionError: pass      # it runs, under another user
+                    alive_ = age <= 7200 and n != os.getpid() and ours(n)
             except (OSError, ValueError): alive_ = alive_ and not n
         if not alive_: os.remove(p)
     try: d = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY); os.write(d, str(os.getpid()).encode()); os.close(d); return p
     except FileExistsError: raise Stop("another copy is running")
+
+def beat():
+    """Shows that this copy is still at work, so its lock never looks left over."""
+    p = path("running.lock")
+    try:
+        with open(p) as f: mine = f.read() == str(os.getpid())
+        if mine: os.utime(p)
+    except OSError: pass
+def unlock(p):
+    """Takes away its own lock, never another copy's."""
+    try:
+        with open(p) as f: mine = f.read() == str(os.getpid())
+        if mine: os.remove(p)
+    except OSError: pass
 
 TALK = 3                                # hours after the day ended before a check that is not finished yet is worth a daily message
 def report(st, why=None, now=None):
@@ -496,6 +534,14 @@ def stopped():
     a = read("daily.json", {}); d = f"{datetime.now(timezone.utc):%Y-%m-%d}"
     if a.get("stopped") != d and phone("Daily check. It is stopped because you closed it. It does nothing until you type resume."): write("daily.json", {**a, "stopped": d})
 
+def sure(ex, known):
+    """What the account holds. An answer that is not what the bot remembers, or an empty one, is only believed after it stays the same for a while: MEXC sometimes shows no trade for a moment."""
+    have = ex.position()
+    if have and (known is None or abs(have - known) < 1e-6): return have
+    for _ in range(8):
+        beat(); time.sleep(ex.wait * 1.5)
+        if abs(ex.position() - have) > 1e-6: raise Stop("the account shows different trades from one moment to the next")
+    return have
 def finish_close(ex, st, save):
     """Closes whatever the account holds, also after a halt or an order that never settled."""
     o = st.get("last")
@@ -505,10 +551,10 @@ def finish_close(ex, st, save):
         except Stop:
             if not gone(o): raise
             st["last"] = None; save()
-    st.update(goal=0.0, size=0.0, pending=True, closing=True); st.setdefault("holds", 0.0); save()
-    if st.get("odd") is None and not st.get("seen_close"): st.update(holds=ex.position(), seen_close=True); save()
-    settle(ex, st, save, ex.contract()); time.sleep(ex.wait)
-    if ex.position(): raise Stop("the account still shows a trade")
+    st.update(goal=0.0, size=0.0, pending=True, closing=True); save(); sent = st.get("sent", 0)
+    if st.get("odd") is None and not st.get("seen_close"): st.update(holds=sure(ex, st.get("holds")), seen_close=True); save()
+    st.setdefault("holds", 0.0); settle(ex, st, save, ex.contract()); time.sleep(ex.wait)
+    if ex.position() if st.get("sent", 0) > sent else sure(ex, 0.0): raise Stop("the account still shows a trade")
     for x in ("closing", "seen_close"): st.pop(x, None)
     save()
 
@@ -517,7 +563,8 @@ def once():
     try:
         if os.path.exists(path("STOP")):
             c = settings(); name = "state.json" if str(c["real_money"]).lower() == "yes" else "pretend_state.json"; st = read(name, {})
-            if st.get("closing"): p = lock(); ex, name, _ = account(); finish_close(ex, st, lambda: write(name, st)); tell("Closed. Everything is in cash, and it stays out until you type resume.")
+            if st.get("closing") or any(os.path.exists(path(n)) for n in ("rehearsal.json", "pretend_rehearsal.json")): p = lock(); ex, name, _ = account(); tidy(ex)
+            if st.get("closing"): finish_close(ex, st, lambda: write(name, st)); tell("Closed. Everything is in cash, and it stays out until you type resume.")
             else: say("Stopped by the STOP file. It stays out until you type resume.")
             stopped(); return
         p = lock(); ex, name, start = account(); tidy(ex); st = read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: write(name, st), start)
@@ -534,7 +581,7 @@ def once():
         (tell if news else say)(f"STOPPED, please look: {e}." + (" When it is fixed, run: python mexc_bot.py resume" if st.get("halted") else ""))
         if st.get("halted") and not news: report(st, e)
     finally:
-        if p and os.path.exists(p): os.remove(p)
+        if p: unlock(p)
 
 def awake():
     """Asks Windows not to go to sleep while the bot runs."""
@@ -631,7 +678,7 @@ def tidy(ex):
     """Closes what a rehearsal left open after a power cut or a lost connection, before the bot does anything else."""
     n = play_file(ex); st = read(n)
     if st is None: return
-    finish_close(ex, st, lambda: write(n, st)); os.remove(path(n)); tell("A rehearsal was cut short. Its trade is closed now.")
+    finish_close(ex, st, lambda: write(n, st)); os.remove(path(n)); rebase(ex); tell("A rehearsal was cut short. Its trade is closed now.")
 
 def patient(f, tries=12):
     """MEXC sometimes says it gets too many questions. In a rehearsal that means waiting a moment, not giving up with a trade open."""
@@ -639,7 +686,7 @@ def patient(f, tries=12):
         try: return f()
         except Stop as e:
             if i == tries - 1: raise
-            say(f"Trying again: {e}"); time.sleep(PAUSE * (1 + i / 2))
+            say(f"Trying again: {e}"); beat(); time.sleep(PAUSE * (1 + i / 2))
 
 def rehearse(ex):
     """A made-up week, sent through the same check() as a real one, with the whole account. What the bot remembers is read back from
@@ -651,12 +698,13 @@ def rehearse(ex):
             t = now + timedelta(days=i); bid, ask = patient(ex.quote); mid = (bid + ask) / 2; st = read(n, {}) if i else {}
             page = dict(as_of=f"{t - timedelta(days=1):%Y-%m-%d}", side=(size > 0) - (size < 0), price=mid, ready=True, sizes=dict(rows=[dict(times=TIMES, now=abs(size))]))
             patient(lambda: check(ex, st, t, save, get=lambda: page))
-            have, e = patient(ex.position), patient(ex.equity); real = have * k["size"] * mid / e
-            if abs(have - st["goal"]) > max(abs(st["goal"]) * .01, k["least"]) or abs(real - size) > .06 + k["least"] * k["size"] * mid / e: raise Halt(f"it should hold {words(size)}, but it holds {real:.2f} times")
+            have, e = patient(ex.position), patient(ex.equity); real = have * k["size"] * mid / e; b2, a2 = patient(ex.quote); m = (b2 + a2) / 2 / mid - 1; real *= 1 + m; due = size * (1 + m) / (1 + size * m)      # the price may have moved since the order
+            if abs(have - st["goal"]) > max(abs(st["goal"]) * .01, k["least"]) or abs(real - due) > .08 + k["least"] * k["size"] * mid / e: raise Halt(f"it should hold {words(size)}, but it holds {real:.2f} times")
             say(f"  RIGHT  {'in cash' if not size else f'{abs(size) * 100:.0f}% ' + ('long' if size > 0 else 'short')}, and the account shows {have:g} contracts"); time.sleep(PAUSE)
     except BaseException as e:
         say(f"The rehearsal stopped: {str(e) or type(e).__name__}. Closing its trade."); st = st or dict(day=None)
-        patient(lambda: finish_close(ex, st, save)); os.remove(path(n)) if os.path.exists(path(n)) else None; say("Its trade is closed."); raise
+        if st.get("last") or st.get("sent") or st.get("holds"): patient(lambda: finish_close(ex, st, save)); say("Its trade is closed."); rebase(ex)      # without an order of its own there is nothing of it to close, and any trade there is somebody else's
+        os.remove(path(n)) if os.path.exists(path(n)) else None; raise
     finally: LABEL = ""
     os.remove(path(n)); return before - patient(ex.equity)
 
@@ -678,7 +726,7 @@ def main(a):
         try:
             if (read(name) or {}).get("holds"): raise Halt("the bot is in a trade. Run the test when it is in cash")
             cost = order_test(ex); say(f"The {'account' if ex.real else 'pretend account'} works. All four orders were filled and read back. The test cost ${max(cost, 0):.3f}."); rebase(ex); return True
-        finally: os.remove(p)
+        finally: unlock(p)
     elif a == "rehearse":
         import signal as signals; signals.signal(signals.SIGTERM, lambda *_: sys.exit(1))
         ex, name, _ = account(); st = read(name, {})
@@ -692,7 +740,7 @@ def main(a):
         except (Stop, Halt, Refused):
             if os.path.exists(path(play_file(ex))): tell("The rehearsal's trade is NOT closed yet. It goes on trying by itself. You can also close it in MEXC's app.")
             raise
-        finally: os.remove(p)
+        finally: unlock(p)
     elif a == "resume":
         ex, name, _ = account(); st = read(name, {}); have = ex.position()
         if have: say(f"The account still holds {have:g} contracts. Close that trade first (type close, or use the app), then resume."); return
@@ -714,10 +762,10 @@ def main(a):
         ex, name, _ = account()
         if ex.real and input("This closes your REAL trade. Type CLOSE to go on: ").strip() != "CLOSE": return
         p = lock()
-        st = read(name, {}) or dict(day=None, holds=ex.position()); st.update(goal=0.0, size=0.0, closing=True); write(name, st); open(path("STOP"), "w").close()      # written down first, so nothing can open the trade again
-        try: finish_close(ex, st, lambda: write(name, st)); say("Closed. It stays out until you type resume.")
+        st = read(name, {}) or dict(day=None); st.update(goal=0.0, size=0.0, closing=True); write(name, st); open(path("STOP"), "w").close()      # written down first, so nothing can open the trade again
+        try: tidy(ex); finish_close(ex, st, lambda: write(name, st)); say("Closed. It stays out until you type resume.")
         except (Stop, Halt, Refused) as e: say(f"NOT CLOSED YET: {e}. The bot goes on trying by itself, and tells you when it is done. You can also close it by hand in MEXC's app.")
-        finally: os.remove(p)
+        finally: unlock(p)
     elif a == "run": once()
     else: print(__doc__)
 

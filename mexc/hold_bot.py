@@ -409,7 +409,7 @@ def once():
         (B.tell if news else B.say)(f"STOPPED, please look: {e}." + (" When it is fixed, run: resume" if st.get("halted") else ""))
         if st.get("halted") and not news: report(st, e)
     finally:
-        if p and os.path.exists(p): os.remove(p)
+        if p: B.unlock(p)
 
 def finish_close(ex, st, save):
     """Sells everything the account holds, also after a halt or an order that never settled."""
@@ -546,7 +546,7 @@ def main(a):
         try:
             if ((B.read(name) or {}).get("want") or OUT) != OUT: raise Halt("the bot already holds something. The test is for before it starts")
             cost = order_test(ex, version); B.say(f"The {'account' if ex.real else 'pretend account'} works. Every order and transfer was read back. The test cost about ${max(cost, 0):.2f}."); return True
-        finally: os.remove(p)
+        finally: B.unlock(p)
     elif a == "status":
         ex, name, _, version = account(); st = B.read(name, {}); A = ex.look(); b, k = ex.spot(); B.say(f"{NAMES[version]}. {'REAL' if ex.real else 'Pretend'} account ${usd(A, (b + k) / 2):,.2f}: {A['btc'] + A['fbtc']:.6f} BTC, ${A['usdt'] + A['fusdt']:,.2f} in cash, extra ${A['ci'] * FACE:,.0f}, short {A['cs']:g} contracts. {('Stopped: ' + st['halted']) if st.get('halted') else ''}")
     elif a == "resume":
@@ -567,7 +567,7 @@ def main(a):
         st = B.read(name, {}) or dict(version=settings()["version"], day=None, last=None); st.update(want=dict(OUT), closing=True); B.write(name, st); open(B.path("STOP"), "w").close()      # written down first, so nothing can buy it back
         try: finish_close(ex, st, lambda: B.write(name, st)); B.say("All in cash. It stays out until you type resume.")
         except (Stop, Halt, Refused) as e: B.say(f"NOT CLOSED YET: {e}. The bot goes on trying by itself, and tells you when it is done. You can also sell by hand in MEXC's app.")
-        finally: os.remove(p)
+        finally: B.unlock(p)
     else: print(__doc__)
 
 if __name__ == "__main__":

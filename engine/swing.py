@@ -140,25 +140,33 @@ def tuned(d, full, times=1.0):
 # times: how much bigger, most: the limit. The rest was tested once with every day's highest and lowest price, 1 January 2013 to 27 December 2026:
 # worst fall % since 2019 and since 2013, and the move % that was still left before liquidation on the closest day, with that day.
 SIZES = [dict(times=1, most=2.0, fall_2019=25, fall_2013=41, left=45, day="2013-01-04"), dict(times=1.5, most=2.0, fall_2019=30, fall_2013=45, left=42, day="2025-10-10"),
-         dict(times=2, most=4.0, fall_2019=37, fall_2013=54, left=23, day="2018-11-12"), dict(times=3, most=4.0, fall_2019=51, fall_2013=69, left=17, day="2017-01-05")]
-SIZES_TESTED = "2026-12-27"
-def bigger(d, times, most):
+         dict(times=2, most=4.0, fall_2019=37, fall_2013=54, left=23, day="2018-11-12"), dict(times=3, most=4.0, fall_2019=51, fall_2013=69, left=19, day="2025-10-10")]
+SIZES_TESTED = "2026-12-30"
+def bigger(d, times, most, both=False):
     """The main plan's own entries and exits, with every trade `times` bigger, up to `most`. A long is only ever cut, never added to: at 3 times
-    bigger the main plan's own resizing would have been liquidated in 2013, and this did not."""
-    s, v = d["size"].values, d.vol.values; out = np.zeros(len(d)); k = 0.0
+    bigger the main plan's own resizing would have been liquidated in 2013, and this did not.
+    While a long makes money, its real leverage shrinks by itself, and can already be under the new, smaller size. Then "cutting" to that size would
+    mean buying. Since 30 December 2026 nothing is done on such a day: the size only changes when coins are really sold.
+    With `both` it also gives what the trade really is that day, as a multiple of the money. Someone who comes late opens at that, never at the older, bigger size."""
+    s, v, c = d["size"].values, d.vol.values, d.close.values; out = np.zeros(len(d)); now = np.zeros(len(d)); k = held = real = 0.0
     for i in range(len(d)):
+        if real: m = c[i] / c[i - 1] - 1; real = real * (1 + m) / (1 + real * m - abs(real) * (LONG_COST if real > 0 else SHORT_COST) / 365.25)          # what the trade really is today, as a multiple of the money
         side = int(np.sign(s[i])); was = int(np.sign(k)); want = side * min(float(np.clip(RISK / v[i], MIN_SIZE, MAX_SIZE)) * times, most) if side else 0.0
-        if side != was or (want < k * (1 - RESIZE) if side > 0 else abs(want - k) > RESIZE * abs(k)): k = want
-        out[i] = k
-    return pd.Series(out, d.index)
+        if side != was: k = held = real = want
+        elif side > 0 and want < k * (1 - RESIZE):
+            k = want
+            if want < real: held = real = want
+        elif side < 0 and abs(want - k) > RESIZE * abs(k): k = held = real = want
+        out[i] = held; now[i] = real
+    return (pd.Series(out, d.index), pd.Series(now, d.index)) if both else pd.Series(out, d.index)
 
 def sizes_page(d):
     """`d` starts at START, like the account the page shows for the main plan."""
     out = []; per = float(np.clip(RISK / d.vol.iloc[-1], MIN_SIZE, MAX_SIZE))
     for q in SIZES:
-        own = q["times"] == 1; s = d["size"] if own else bigger(d, q["times"], q["most"]); e = account(d.close, s); y = e.groupby(e.index.year).last(); st = stats(e, pd.Timestamp("2018-12-31"))
+        own = q["times"] == 1; s, real = (d["size"], None) if own else bigger(d, q["times"], q["most"], True); e = account(d.close, s); y = e.groupby(e.index.year).last(); st = stats(e, pd.Timestamp("2018-12-31"))
         o = dict(q, growth=st["per_year_pct"], fall_2019=max(q["fall_2019"], st["worst_fall_pct"]), now=round(abs(float(s.iloc[-1])), 3), next=round(min(per * q["times"], q["most"]), 2), gone=bool(e.iloc[-1] <= 0))
-        if not own: o.update(size=[int(round(abs(v) * 100)) for v in s], years={str(a): round((float(y[a] / y[a - 1]) - 1) * 100) for a in y.index if a >= 2013}, trades=[[t["pot_pct"], t["size"], t["last_size"]] for t in trades(d.assign(size=s), e)])
+        if not own: o.update(real=round(min(abs(float(real.iloc[-1])), abs(float(s.iloc[-1]))), 3), size=[int(round(abs(v) * 100)) for v in s], years={str(a): round((float(y[a] / y[a - 1]) - 1) * 100) for a in y.index if a >= 2013}, trades=[[t["pot_pct"], t["size"], t["last_size"]] for t in trades(d.assign(size=s), e)])
         out.append(o)
     return dict(tested=SIZES_TESTED, rows=out)
 

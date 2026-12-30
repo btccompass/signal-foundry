@@ -321,6 +321,24 @@ class MainPlan(unittest.TestCase):
             stay = (s > 0) & (s.shift() > 0); self.assertTrue((b[stay] <= b.shift()[stay] + 1e-12).all())
             for day in ("2020-11-20", "2022-05-10", "2024-03-05", "2026-11-12"): self.assertEqual(swing.bigger(d.loc[:day], r["times"], r["most"]).iloc[-1], b[day], day)
         self.assertTrue(all(a["growth"] < b["growth"] for a, b in zip(o["rows"], o["rows"][1:])))
+    def test_a_cut_of_a_long_is_never_a_purchase(self):
+        """Follows the coins themselves: while a long is open there may only be fewer of them, whatever the price did."""
+        d = self.d.loc[swing.START:]; p = d.close.values
+        for times, most in ((1.5, 2.0), (2, 4.0), (3, 4.0)):
+            z = swing.bigger(d, times, most).values; cash, q, k, sold = 1.0, 0.0, 0.0, 0
+            for i in range(len(z)):
+                if i: cash += q * (p[i] - p[i - 1]) - abs(q) * p[i - 1] * (swing.LONG_COST if q > 0 else swing.SHORT_COST) / 365.25
+                if z[i] != k:
+                    n = z[i] * cash / p[i]
+                    if q > 0 and n > 0: self.assertLess(n, q * 1.002, d.index[i]); sold += 1
+                    q, k = n, z[i]
+            self.assertGreater(sold, 5)
+            z, real = swing.bigger(d, times, most, True); e = swing.account(d.close, z, 0, 0); held = z.iloc[0] / p[0]
+            for i in range(1, len(z)):
+                if z.iloc[i]:
+                    held = z.iloc[i] / p[i] * e.iloc[i] if z.iloc[i] != z.iloc[i - 1] else held; self.assertAlmostEqual(real.iloc[i], held * p[i] / e.iloc[i], delta=.03 + .02 * abs(z.iloc[i]), msg=d.index[i])      # what the trade really is, from the coins
+        row = swing.sizes_page(d.loc[:"2024-01-08"])["rows"][3]; self.assertEqual(row["now"], 4.0); self.assertAlmostEqual(row["real"], 1.85, delta=.05)
+        z = swing.bigger(d, 3, 4.0); self.assertEqual(z["2017-01-03"], z["2017-01-04"]); self.assertLess(z["2017-01-07"], z["2017-01-04"])      # 4 January 2017: the old rule bought here, a day before a 21% fall
 
     def test_a_funding_outage_cannot_trap_a_trade(self):
         L = LiveTest(); st, *_ = L.go(None); st, *_ = L.go(st, day="2027-01-02", main=-1.0); self.assertLess(st["accounts"]["main"]["fut"]["btc"], 0)
