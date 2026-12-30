@@ -462,3 +462,10 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-30 21:19 UTC,2026-12-30,dvol,59.77,60.39,,down,91,ok,Deribit,Price swings that options traders expect.
 2026-12-30 21:19 UTC,2026-12-30,stablecoins,278.6752,278.7469,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
 2026-12-30 21:19 UTC,2026-12-29,us2y,4.85,4.85,%,flat,87,ok,FRED,
+2026-12-30 22:19 UTC,2026-12-30,open_interest,31679.1564,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-30 22:19 UTC,2026-12-30,dvol,60.1,60.39,,down,92,ok,Deribit,Price swings that options traders expect.
+2026-12-30 22:19 UTC,2026-12-30,stablecoins,278.6842,278.7469,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-30 22:19 UTC,2026-12-29,fed_funds,4.14,4.14,%,flat,32,ok,FRED,The base price of money.
+2026-12-30 22:19 UTC,2026-12-29,us10y,5.07,5.04,%,up,97,ok,FRED,Benchmark borrowing cost.
+2026-12-30 22:19 UTC,2026-12-29,real10y,2.89,2.87,%,up,99,ok,FRED,The return on safe assets after inflation. Rising is a headwind for Bitcoin.
+2026-12-30 22:19 UTC,2026-12-30,curve,0.23,0.22,pp,up,53,ok,FRED,"Below zero has often come before recessions, with long and variable lags."
