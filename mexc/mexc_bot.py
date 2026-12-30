@@ -53,7 +53,7 @@ def phone(t, end="", method="POST", **headers):
     if not topic: return False
     if t: t = LABEL + t
     if t and str(c.get("real_money")).lower() != "yes": t = f"(Pretend money) {t}"
-    try: urllib.request.urlopen(urllib.request.Request(f"{PHONE}/{urllib.parse.quote(topic)}{end}", data=t.encode() if t else None, method=method, headers={"Title": str((read("settings.json") or {}).get("name") or "Swing bot, 3x"), **headers}), timeout=10).close(); return True
+    try: urllib.request.urlopen(urllib.request.Request(f"{PHONE}/{urllib.parse.quote(topic)}{end}", data=t.encode() if t else None, method=method, headers={"Title": str((read("settings.json") or {}).get("name") or "Deltron Swing"), **headers}), timeout=10).close(); return True
     except Exception as e: say(f"(the phone message could not be sent: {str(e)[:60]})"); return False
 def tell(t):
     """Says it, and sends it to the phone if that was set up. Never an amount of money, because the message goes through a free public service."""
@@ -62,7 +62,7 @@ def quiet_id(): return "/still-running" + "".join(c for c in str((read("settings
 def alive(last):
     """Leaves a warning with the message service that goes out in 3 hours, and pushes it back every half hour. If this computer goes silent, nothing pushes it back."""
     if time.time() - last < BEAT: return last
-    return time.time() if phone("The bot's computer has been silent for 3 hours. It may be off, asleep or offline. An open trade is not being watched.", quiet_id(), In=SILENT) else last
+    return time.time() if phone("The computer has been silent for 3 hours. It may be off, asleep or offline. An open trade is not being watched.", quiet_id(), In=SILENT) else last
 def trouble(why, now=None):
     """A check that did not work. The phone is told after LATE hours without a good one, and then once a day."""
     t = time.time() if now is None else now; a = read("alive.json", {}); a.setdefault("ok", t)
@@ -90,7 +90,7 @@ def place():
 
 # ---------- MEXC ----------
 def http(method, url, headers=None, body=None, timeout=15):
-    q = urllib.request.Request(url, data=body.encode() if body else None, method=method, headers={"User-Agent": "Mozilla/5.0 signal-foundry-bot", "Content-Type": "application/json", **(headers or {})})
+    q = urllib.request.Request(url, data=body.encode() if body else None, method=method, headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", **(headers or {})})
     try:
         with urllib.request.urlopen(q, timeout=timeout) as r: return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
@@ -392,7 +392,7 @@ def report(st, why=None, now=None):
             if phone(f"Daily check. {t}"): write("daily.json", {**a, "done": day, "size": size})
         else:
             if a.get("problem") == day or not st.get("pending") and (a.get("done") == day or now.hour < TALK and not st.get("halted")): return
-            t = f"The bot is stopped and needs you: {why}." if st.get("halted") else f"It wants to change to {words(size)}, but there is a problem: {why}. It keeps trying." if st.get("pending") else f"There is a problem, so nothing was done yet: {why}. It keeps trying."
+            t = f"It is stopped and needs you: {why}." if st.get("halted") else f"It wants to change to {words(size)}, but there is a problem: {why}. It keeps trying." if st.get("pending") else f"There is a problem, so nothing was done yet: {why}. It keeps trying."
             if phone(f"Daily check. {t}"): write("daily.json", {**a, "problem": day})
     except Exception as e: say(f"(the daily message failed: {type(e).__name__}: {str(e)[:60]})")
 
@@ -458,9 +458,9 @@ def setup():
     c = settings()
     if str(c["real_money"]).lower() == "yes" and (holding(read("state.json")) or holding(read("rehearsal.json"))):
         print("\nThis bot is in a REAL trade, so nothing about the trading can be changed now. Only the phone messages can.\nTo change more, type close first.\n")
-        if ask("Messages on your phone? Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes": c["phone_alerts"] = c["phone_alerts"] or "bot-" + secrets.token_urlsafe(18); print(f"Subscribe in the ntfy app to: {c['phone_alerts']}")
+        if ask("Messages on your phone? Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes": c["phone_alerts"] = c["phone_alerts"] or "d-" + secrets.token_urlsafe(18); print(f"Subscribe in the ntfy app to: {c['phone_alerts']}")
         else: c["phone_alerts"] = ""
-        write("settings.json", c); phone("Test: messages from the bot work."); return
+        write("settings.json", c); phone("Test: messages work."); return
     print("\nThis sets up the bot. You can run it again at any time.\n")
     real = ask("Pretend money or real money? Type pretend or real:", lambda x: x.lower() in ("pretend", "real")).lower() == "real"
     if real:
@@ -470,7 +470,7 @@ def setup():
     if not real: c["start_money"] = float(ask("How many dollars does it start with? (20 or more)", num, "Type a number, such as 100."))
     c["real_money"] = "no"
     if ask("Messages on your phone when something changes, or when the bot or this computer stops working? They hold no amounts. Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes":
-        c["phone_alerts"] = c["phone_alerts"] or "bot-" + secrets.token_urlsafe(18); print(f"\nInstall the free app ntfy, tap +, and subscribe to this exact name:\n   {c['phone_alerts']}\nKeep the name to yourself.\n"); write("settings.json", c); input("Press Enter when you have done that, and a test message is sent: "); print("Sent. If nothing arrives within a minute, check the name.\n" if phone("Test: messages from the bot work.") else "It could not be sent. Check the internet connection and run the setup again.\n")
+        c["phone_alerts"] = c["phone_alerts"] or "d-" + secrets.token_urlsafe(18); print(f"\nInstall the free app ntfy, tap +, and subscribe to this exact name:\n   {c['phone_alerts']}\nKeep the name to yourself.\n"); write("settings.json", c); input("Press Enter when you have done that, and a test message is sent: "); print("Sent. If nothing arrives within a minute, check the name.\n" if phone("Test: messages work.") else "It could not be sent. Check the internet connection and run the setup again.\n")
     else: c["phone_alerts"] = ""
     write("settings.json", c)
     if real:
@@ -590,7 +590,7 @@ def main(a):
             if ex.position(): raise Halt("the account already holds a trade")
             cost = rehearse(ex); tell("The rehearsal went right: opened, cut twice, turned to a short, cut and closed. The account is in cash."); say(f"It cost ${cost:,.2f}."); return True
         except (Stop, Halt, Refused):
-            if os.path.exists(path(play_file(ex))): tell("The rehearsal's trade is NOT closed yet. The bot goes on trying by itself. You can also close it in MEXC's app.")
+            if os.path.exists(path(play_file(ex))): tell("The rehearsal's trade is NOT closed yet. It goes on trying by itself. You can also close it in MEXC's app.")
             raise
         finally: os.remove(p)
     elif a == "resume":

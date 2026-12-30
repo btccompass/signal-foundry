@@ -16,7 +16,7 @@ import mexc_bot as B
 from mexc_bot import Halt, Refused, Stop
 
 PLAN = "https://btccompass.github.io/signal-foundry/data/plan.json"
-NAMES = dict(long15="Long-term bot, 1.5x", long="Long-term bot, normal")
+NAMES = dict(long15="Deltron Plus", long="Deltron")
 PAIR, COIN, PERP = "BTCUSDT", "BTC_USD", "BTC_USDT"
 SPOT_FEE = .0005                        # MEXC's fee for an instant spot order, checked 28 December 2026
 EXTRA, SHORT = .5, .25                  # the extra half, and the share of the cash that goes short after the main sell
@@ -35,7 +35,7 @@ SPOT_PLAIN = {602: "the secret key is wrong", 700002: "the secret key is wrong",
               401: "the key may not do this", 30020: "the key may not trade BTC/USDT. Add that pair to the key", 10101: "not enough money in the wallet", 30004: "not enough money in the wallet", 10211: "MEXC does not allow this transfer", 60005: "MEXC has restricted this account"}
 SPOT_BUSY = (429, 500, 503, 504, 10200, 10201, 10202, 10219, 20002, 700003, 730000)
 def spot_http(method, url, headers=None):
-    q = urllib.request.Request(url, method=method, headers={"User-Agent": "Mozilla/5.0 signal-foundry-bot", "Content-Type": "application/json", **(headers or {})})
+    q = urllib.request.Request(url, method=method, headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", **(headers or {})})
     try:
         with urllib.request.urlopen(q, timeout=15) as r: j = json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
@@ -369,7 +369,7 @@ def report(st, why=None, now=None):
             if B.phone(f"Daily check. {t}"): B.write("daily.json", {**a, "done": day, "has": has})
         else:
             if a.get("problem") == day or not st.get("pending") and (a.get("done") == day or now.hour < B.TALK and not st.get("halted")): return
-            t = f"The bot is stopped and needs you: {why}." if st.get("halted") else f"It wants to change to {has}, but there is a problem: {why}. It keeps trying." if st.get("pending") else f"There is a problem, so nothing was done yet: {why}. It keeps trying."
+            t = f"It is stopped and needs you: {why}." if st.get("halted") else f"It wants to change to {has}, but there is a problem: {why}. It keeps trying." if st.get("pending") else f"There is a problem, so nothing was done yet: {why}. It keeps trying."
             if B.phone(f"Daily check. {t}"): B.write("daily.json", {**a, "problem": day})
     except Exception as e: B.say(f"(the daily message failed: {type(e).__name__}: {str(e)[:60]})")
 
@@ -487,10 +487,10 @@ def setup():
     c = settings(); st = B.read("state.json", {}) or {}
     if str(c["real_money"]).lower() == "yes" and ((st.get("want") or OUT) != OUT or st.get("pending") or st.get("last")):
         print("\nThis bot holds REAL money for the plan, so nothing about the trading can be changed now. Only the phone messages can.\nTo change more, type close first.\n")
-        if B.ask("Messages on your phone? Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes": c["phone_alerts"] = c["phone_alerts"] or topic() or "bot-" + secrets.token_urlsafe(18); print(f"Subscribe in the ntfy app to: {c['phone_alerts']}")
+        if B.ask("Messages on your phone? Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes": c["phone_alerts"] = c["phone_alerts"] or topic() or "d-" + secrets.token_urlsafe(18); print(f"Subscribe in the ntfy app to: {c['phone_alerts']}")
         else: c["phone_alerts"] = ""
-        B.write("settings.json", c); B.phone("Test: messages from this bot work."); return
-    print(f"\nThis sets up: {c['name'] or 'the long-term bot'}. You can run it again at any time.\n")
+        B.write("settings.json", c); B.phone("Test: messages work."); return
+    print(f"\nThis sets up: {c['name'] or "Deltron"}. You can run it again at any time.\n")
     if c["version"] not in NAMES: c["version"] = B.ask("Which version? Type long15 or long:", lambda x: x in NAMES); c["name"] = NAMES[c["version"]]
     real = B.ask("Pretend money or real money? Type pretend or real:", lambda x: x.lower() in ("pretend", "real")).lower() == "real"
     if real:
@@ -499,9 +499,9 @@ def setup():
     if not real: c["start_money"] = float(B.ask(f"How many dollars does it start with? ({LEAST[c['version']]:.0f} or more)", lambda x: x.replace(".", "", 1).isdigit() and float(x) >= LEAST[c["version"]], "Type a number, such as 1000."))
     c["real_money"] = "no"; c["phone_alerts"] = c["phone_alerts"] or topic()
     if not c["phone_alerts"] and B.ask("Messages on your phone every day and when something is wrong? They hold no amounts. Type yes or no:", lambda x: x.lower() in ("yes", "no")).lower() == "yes":
-        c["phone_alerts"] = "bot-" + secrets.token_urlsafe(18); print(f"\nInstall the free app ntfy, tap +, and subscribe to this exact name:\n   {c['phone_alerts']}\nKeep the name to yourself.\n"); B.write("settings.json", c); input("Press Enter when you have done that: ")
+        c["phone_alerts"] = "d-" + secrets.token_urlsafe(18); print(f"\nInstall the free app ntfy, tap +, and subscribe to this exact name:\n   {c['phone_alerts']}\nKeep the name to yourself.\n"); B.write("settings.json", c); input("Press Enter when you have done that: ")
     B.write("settings.json", c)
-    if c["phone_alerts"]: print("A test message was sent to your phone." if B.phone("Test: messages from this bot work.") else "The test message could not be sent.")
+    if c["phone_alerts"]: print("A test message was sent to your phone." if B.phone("Test: messages work.") else "The test message could not be sent.")
     if real:
         keys()
         while not checklist():

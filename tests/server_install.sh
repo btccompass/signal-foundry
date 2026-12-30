@@ -16,7 +16,7 @@ sleep 40; bot status; bot log | tee /tmp/log.txt
 grep -Eq "Pretend account|Waiting" /tmp/log.txt
 pid=$(systemctl show -p MainPID --value mexc-bot); test "$pid" != 0
 # messages really arrive, and the warning for silence is waiting to go out
-curl -fsS "https://ntfy.sh/$topic/json?poll=1" | tee /tmp/now.txt | grep -q "messages from the bot work"
+curl -fsS "https://ntfy.sh/$topic/json?poll=1" | tee /tmp/now.txt | grep -q "messages work"
 curl -fsS "https://ntfy.sh/$topic/json?poll=1&scheduled=1" | grep -q "silent for 3 hours"
 # private files stay private
 test "$(stat -c %a "$HOME/mexc-bot")" = 700; test "$(stat -c %a "$HOME/mexc-bot/settings.json")" = 600
