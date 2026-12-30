@@ -85,7 +85,8 @@ class Graph {
     const candle = this.style === "candle", col = {}, C = k => col[k] || (col[k] = this.css(k)), bg = this.css("bg"), space = [];
     if (!fine) for (let d = this.dayOf(T[T.length - 1]) + 1; d <= c.end; d++) { T.push(c.t0 + d * GRAPH_DAY); space.push({ time: T[T.length - 1] }) }
     this.T = T; const hue = b => C(c.color(this.dayOf(b.t)));
-    this.price.setData(B.map(b => ({ time: b.t, value: b.c, color: candle ? "transparent" : hue(b) })).concat(space)); this.price.applyOptions({ crosshairMarkerVisible: !candle });
+    // A point's colour paints the line from that point to the NEXT one, so each point takes the colour of the bar after it
+    this.price.setData(B.map((b, i) => ({ time: b.t, value: b.c, color: candle ? "transparent" : hue(B[i + 1] || b) })).concat(space)); this.price.applyOptions({ crosshairMarkerVisible: !candle });
     this.candles.applyOptions({ visible: candle }); this.candles.setData(candle ? B.map(b => { const k = hue(b); return { time: b.t, open: b.o, high: b.h, low: b.l, close: b.c, color: b.c >= b.o ? bg : k, borderColor: k, wickColor: k } }) : []);
     const ends = b => (b.t + step - c.t0) % GRAPH_DAY === 0;               // the last bar of a day carries that day's average
     if (this.avg) this.avg.setData(B.filter(b => ends(b) && c.average[this.dayOf(b.t)]).map(b => ({ time: b.t, value: c.average[this.dayOf(b.t)] })));
@@ -193,7 +194,7 @@ class Graph {
     const n = this.nav, W = n.clientWidth, H = n.clientHeight, c = this.c; if (!W || !c || !this.T) return; const k = devicePixelRatio || 1, x = n.getContext("2d"); if (n.width !== Math.round(W * k)) { n.width = Math.round(W * k); n.height = Math.round(H * k) }
     x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); const [a, b] = this.extent(), X = t => (t - a) / (b - a) * W, S = c.lines ? c.lines.map(q => [q.color, c.times.map((t, i) => [t + GRAPH_DAY, q.values[i]]).filter(q => q[1])]) : null;
     if (S) { const V = S.flatMap(q => q[1].map(z => z[1])), lo = Math.min(...V), hi = Math.max(...V); S.forEach(([col, P]) => { x.strokeStyle = this.css(col); x.beginPath(); P.forEach(([t, z]) => x.lineTo(X(t), H - 5 - (z - lo) / (hi - lo || 1) * (H - 10))); x.stroke() }) }
-    else { const V = c.close.slice(c.first, c.last + 1), lo = Math.log(Math.min(...V)), hi = Math.log(Math.max(...V)), s = Math.max(1, Math.floor(V.length / W)); x.lineWidth = 1.5; x.lineJoin = "round"; let was = null; for (let d = c.first; d <= c.last; d += s) { const q = c.color(d), px = X(c.t0 + (d + 1) * GRAPH_DAY), py = H - 5 - (Math.log(c.close[d]) - lo) / (hi - lo) * (H - 10); if (q !== was) { if (was) { x.lineTo(px, py); x.stroke() } x.beginPath(); x.strokeStyle = this.css(q); was = q } x.lineTo(px, py) } x.stroke() }
+    else { const V = c.close.slice(c.first, c.last + 1), lo = Math.log(Math.min(...V)), hi = Math.log(Math.max(...V)), s = Math.max(1, Math.floor(V.length / W)); x.lineWidth = 1.5; x.lineJoin = "round"; let was = null, old = null; for (let d = c.first; d <= c.last; d += s) { const q = c.color(d), px = X(c.t0 + (d + 1) * GRAPH_DAY), py = H - 5 - (Math.log(c.close[d]) - lo) / (hi - lo) * (H - 10); if (q !== was) { if (was) x.stroke(); x.beginPath(); x.strokeStyle = this.css(q); if (old) x.lineTo(...old); was = q } x.lineTo(px, py); old = [px, py] } x.stroke() }
     const [p, q] = this.range(), l = Math.max(0, X(p)), r = Math.min(W, Math.max(X(q), l + 4)); x.fillStyle = this.css("bg") + "b8"; x.fillRect(0, 0, l, H); x.fillRect(r, 0, W - r, H); x.strokeStyle = this.css("soft"); x.lineWidth = 1.5; x.strokeRect(l + .75, .75, r - l - 1.5, H - 1.5); x.fillStyle = this.css("ink"); [l, r - 4].forEach(z => { x.beginPath(); x.roundRect(z, H / 2 - 9, 4, 18, 2); x.fill() });
   }
   showTip(p) {
