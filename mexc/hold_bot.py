@@ -89,18 +89,20 @@ class Real(Prices):
     def trade(s, buy, qty, price, tag): s.sp("POST", "order", symbol=PAIR, side="BUY" if buy else "SELL", type="IMMEDIATE_OR_CANCEL", quantity=f"{qty:.6f}", price=f"{price:.2f}", newClientOrderId=tag)
     def traded(s, tag):
         """Bitcoin filled by a spot order. None while that is not known, or if MEXC does not find it."""
+        s.live = False
         try: d = s.sp("GET", "order", symbol=PAIR, origClientOrderId=tag)
         except Refused as e:
             if str(e).startswith(("-2013", "-2011", "22222")): return None
             raise Stop(f"MEXC would not say what became of the last order ({e})")
-        return float(d["executedQty"]) if d.get("status") in ("FILLED", "CANCELED", "PARTIALLY_CANCELED") else None
+        s.live = d.get("status") in ("NEW", "PARTIALLY_FILLED"); return float(d["executedQty"]) if d.get("status") in ("FILLED", "CANCELED", "PARTIALLY_CANCELED") else None
     def contract_order(s, sym, side, vol, price, tag): s.fut.private("POST", "order/create", dict(symbol=sym, price=price, vol=int(vol), leverage=B.LEVERAGE, side=side, type=3, openType=2, positionMode=1, externalOid=tag))
     def contract_fate(s, sym, tag):
+        s.live = False
         try: d = s.fut.private("GET", f"order/external/{sym}/{tag}")
         except Refused as e:
             if str(e).startswith("2040") or "not exist" in str(e).lower(): return None
             raise Stop(f"MEXC would not say what became of the last order ({e})")
-        return float(d["dealVol"]) if d and int(d["state"]) in (3, 4, 5) else None
+        s.live = bool(d) and int(d["state"]) not in (3, 4, 5); return float(d["dealVol"]) if d and int(d["state"]) in (3, 4, 5) else None
     def move(s, coin, amount, to_futures): s.sp("POST", "capital/transfer", fromAccountType="SPOT" if to_futures else "FUTURES", toAccountType="FUTURES" if to_futures else "SPOT", asset=coin, amount=f"{amount:.8f}".rstrip("0").rstrip("."))
 
 class Pretend(Prices):
@@ -214,7 +216,7 @@ def resolve(ex, st, save):
         if whole(shown(A, f)):
             A = steady(ex, ex.wait, 6)                     # once more, so that no wallet is a moment behind
             if A and whole(shown(A, f)): return done(A)
-        if age >= B.GONE: break
+        if age >= B.GONE and not (o["kind"] != "move" and o["way"] == 1 and getattr(ex, "live", False)): break      # a purchase MEXC still has open is waited for, or it could happen twice. A sale never holds up the way out
         time.sleep(ex.wait)
     else: raise Stop("the last order is not settled in the account yet. Nothing more is sent now, and the next check looks again")
     A = steady(ex, ex.wait * 2); q = st.get("seen")          # after ten minutes nothing can still be on its way, so what the account shows three times in a row is what there is
@@ -351,6 +353,9 @@ def check(ex, st, now, save, version, start=None, get=None):
         if first and w["half"]: st["keep"] = usd(A, mid) / 2 / mid      # what is already there may be the half that was kept
         st.update(want=w, pending=True, day=s["day"]); save()
         if not first or w["own"]: B.tell(f"New answer: {words(w)}.")
+    if st["pending"] and st["day"] != s["day"] and not st["last"]:      # a borrowed part that is still waiting is worked out again from today's price and money
+        if w["extra"] and not A["ci"]: st["more"] = None
+        if w["short"] and not A["cs"]: st["bet"] = None
     st["day"] = s["day"]
     left = not w["own"] and (A["btc"] + A["fbtc"]) * mid > max(20, .01 * usd(A, mid))         # it should all have been sold, whatever the bot believes
     if st["pending"] or left or w["own"] and not w["half"] and A["usdt"] > 2 * DUST and not far:   # money added later is turned into Bitcoin too, while the plan holds
@@ -411,6 +416,14 @@ def once():
     finally:
         if p: B.unlock(p)
 
+def sure(ex):
+    """What the account holds, once it has said the same for a while. MEXC sometimes shows nothing for a moment."""
+    A = steady(ex, ex.wait)
+    for _ in range(3):
+        B.beat(); time.sleep(ex.wait * 2); C = steady(ex, ex.wait)
+        if not A or not C or A["ci"] != C["ci"] or A["cs"] != C["cs"] or abs(coins(A) - coins(C)) > max(2e-6, .002 * coins(A)) or abs(money(A) - money(C)) > max(.02, .002 * money(A)): raise Stop("the account shows different things from one moment to the next")
+    return A
+
 def finish_close(ex, st, save):
     """Sells everything the account holds, also after a halt or an order that never settled."""
     o = st.get("last")
@@ -420,8 +433,8 @@ def finish_close(ex, st, save):
         except Stop:
             if time.time() - o["time"] < B.GONE: raise
             st["last"] = None; save()
-    if not st.get("seen_close"): st.update(seen=None, seen_close=True)
-    st.update(want=dict(OUT), pending=True, closing=True); save(); settle(ex, st, save); time.sleep(ex.wait); A = ex.look(); b, a = ex.spot()
+    if not st.get("seen_close"): A = sure(ex); st.update(seen=snap(A), seen_close=True)
+    st.update(want=dict(OUT), pending=True, closing=True); save(); settle(ex, st, save); A = sure(ex); b, a = ex.spot()
     if A["ci"] or A["cs"] or (A["btc"] + A["fbtc"]) * a > 20: raise Stop("the account still shows Bitcoin or a trade")
     for x in ("closing", "seen_close"): st.pop(x, None)
     st.update(skip_extra=True, skip_short=True, halted=None, told=None); save()

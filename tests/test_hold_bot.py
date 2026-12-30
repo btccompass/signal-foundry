@@ -206,6 +206,21 @@ class T(unittest.TestCase):
                         except B.Stop: s.c.sleep(130); continue
                         if not s.st["pending"]: break
                     x = s.share(); s.assertFalse(s.st["pending"]); s.assertAlmostEqual(x[0], 0 if w.get("own") is False else .5 if w.get("half") else 1, delta=.012, msg=(kind, at, w)); s.assertLess(x[1], .43); s.assertEqual(bool(s.f.ci), bool(w.get("extra"))); s.assertLess(x[2], .256); s.assertEqual(bool(s.f.cs), bool(w.get("short")))
+    def test_empty_answers_never_count_as_closed(s):
+        real = s.ex.look
+        for k in (1, 2, 3, 4, 6, 9):
+            s.f = H.f = Fake(clock=s.c); s.st = {}; s.now = NOW; s.ex.look = real; s.go(); s.go(extra=True); q = [0] * k; s.ex.look = lambda: (dict.fromkeys(real(), 0.0) if q.pop() == 0 else None) if q else real()
+            for _ in range(8):
+                try: L.finish_close(s.ex, s.st, lambda: None); break
+                except B.Stop: s.assertGreater(s.share()[0] + s.f.ci, .4, k); s.c.sleep(130)
+            s.assertLess(s.share()[0], .005, k); s.assertEqual(s.f.ci, 0, k)
+    def test_a_borrowed_part_that_waited_is_worked_out_again(s):
+        s.go(); ok = s.ex.contract_order; s.ex.contract_order = lambda *a: (_ for _ in ()).throw(B.Refused("2005: no")); s.assertRaises(B.Stop, s.go, extra=True); a = s.st["more"]; s.assertEqual(s.f.ci, 0); s.ex.contract_order = ok; s.f.price *= 1.24; s.go(extra=True); s.assertGreater(s.f.ci, a); s.assertAlmostEqual(s.share()[1], .5, delta=.1)
+    def test_a_live_purchase_is_never_sent_again(s):
+        s.go(); sent = []; ok = s.ex.contract_order; pr = s.ex.fut.private; s.ex.contract_order = lambda *a: sent.append(a); s.ex.fut.private = lambda m, p, x=None: dict(state=2, dealVol=0) if p.startswith("order/external") else pr(m, p, x)
+        s.assertRaises(B.Stop, s.go, extra=True); s.c.sleep(700); s.assertRaises(B.Stop, s.go, extra=True, same=True); s.assertEqual(len(sent), 1)
+        s.ex.contract_order = ok; s.ex.fut.private = pr; s.go(extra=True, same=True); s.assertGreater(s.f.ci, 0); s.ex.contract_order = lambda *a: sent.append(a); s.ex.fut.private = lambda m, p, x=None: dict(state=2, dealVol=0) if p.startswith("order/external") and not s.f.book.get(p.split("/")[-1]) else pr(m, p, x)
+        s.assertRaises(B.Stop, s.go); s.c.sleep(700); s.ex.contract_order = ok; s.go(same=True); s.assertEqual(s.f.ci, 0)      # the way out is never held up
     def test_a_close_that_does_not_finish_is_never_undone(s):
         api, get, ask = B.API, L.signal, __builtins__["input"] if isinstance(__builtins__, dict) else __builtins__.input; import builtins; said = []; B.say = said.append; both = (L.Real, L.Pretend, B.Market, B.Real)
         for x in both: x.__init__.__defaults__ = (s.url,)
