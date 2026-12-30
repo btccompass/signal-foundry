@@ -1,7 +1,5 @@
 name: Test the Windows version of the bot
 on:
-  push:
-    paths: ["mexc/mexc_bot.py", "mexc/windows/**", "tests/test_mexc_bot.py", "tests/windows.ps1", ".github/workflows/windows.yml"]
   workflow_dispatch:
 permissions:
   contents: read
