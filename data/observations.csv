@@ -422,3 +422,5 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-30 09:26 UTC,2026-12-30,open_interest,33552.3859,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-30 09:26 UTC,2026-12-30,dvol,59.24,60.39,,down,89,ok,Deribit,Price swings that options traders expect.
 2026-12-30 09:26 UTC,2026-12-30,stablecoins,278.6631,278.7469,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-30 10:25 UTC,2026-12-30,open_interest,33432.099,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-30 10:25 UTC,2026-12-30,stablecoins,278.6774,278.7469,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
