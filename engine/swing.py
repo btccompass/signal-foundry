@@ -141,7 +141,7 @@ def tuned(d, full, times=1.0):
 # worst fall % since 2019 and since 2013, and the move % that was still left before liquidation on the closest day, with that day.
 SIZES = [dict(times=1, most=2.0, fall_2019=25, fall_2013=41, left=45, day="2013-01-04"), dict(times=1.5, most=2.0, fall_2019=30, fall_2013=45, left=42, day="2025-10-10"),
          dict(times=2, most=4.0, fall_2019=37, fall_2013=54, left=23, day="2018-11-12"), dict(times=3, most=4.0, fall_2019=51, fall_2013=69, left=19, day="2025-10-10")]
-SIZES_TESTED = "2026-12-30"
+SIZES_TESTED = "2026-12-29"
 def bigger(d, times, most, both=False):
     """The main plan's own entries and exits, with every trade `times` bigger, up to `most`. A long is only ever cut, never added to: at 3 times
     bigger the main plan's own resizing would have been liquidated in 2013, and this did not.

@@ -217,7 +217,7 @@ def build(price, metrics, pl, now, old=None, main=None):
     if prev:
         for x in F:
             o = prev["sides"].get(x["key"])
-            if o and o != x["side"]: changed.append(f"{x['name']} now {dict(good='helps', bad='hurts', mixed='is mixed')[x['side']]}. It {dict(good='helped', bad='hurt', mixed='was mixed')[o]} the day before.")
+            if o and o != x["side"]: changed.append(f"{x['name']}: {dict(good='helped', bad='hurt', mixed='mixed')[o]} the day before, {dict(good='helping', bad='hurting', mixed='mixed')[x['side']]} now.")
         if prev["votes"] != v: changed.append(f"{v} indicators say cheap, against {prev['votes']} the day before.")
     lead = {"bottom": "Bitcoin is cheap and may be near its low, but ", "between": "Bitcoin is neither cheap nor in an uptrend, and ", "up": ("The trend is up, and " if p > d200 else "The trend is up but weakening, and "), "sell": "This is when tops form, and ", "cash": "The cycle plan is out and waiting, and "}[phase] + {0: "money is still tight.", 1: "money is only partly helping.", 2: "money is getting easier.", None: "the money checks could not be read."}[group]
     if phase == "bottom" and group == 2: lead = "Bitcoin is cheap, and money is getting easier. This is the best mix for a low."
