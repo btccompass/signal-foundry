@@ -16,6 +16,7 @@ The money checks (broad dollar, central bank money, financial conditions, 2-year
 **The cycle plan** (the main plan until 28 December 2026): buy when 10 or more indicators say cheap, hold or keep buying monthly through weak patches, sell half when the market runs very hot and then breaks its 50-day average (bought back when daily RSI is oversold), sell in the last quarter of the top year (2013, 2017, 2021, 2025, 2029). After the sell, once a cycle, it shorts with a quarter of the cash when price closes below its 100-day average, and closes the short when it buys again.
 
 - `index.html`: the page
+- `assets/graph.js`: zoom, full screen, candles and finer prices for the graphs, on top of TradingView's Lightweight Charts (`assets/lightweight-charts.js`, Apache 2.0)
 - `run.py`, `engine/`: the hourly job. `engine/swing.py` holds the main plan, `engine/plan.py` the cycle plan, `engine/safety.py` the early exit that is on test
 - `data/main.json`: the main plan today. `data/main_log.csv`: its live record, one line a day, never rewritten
 - `data/history/money_weeks.csv`: each week's money checks, written once. Rows marked `rebuilt` come from past data, rows marked `live` were written at the time
