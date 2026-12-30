@@ -397,3 +397,5 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-30 02:45 UTC,2026-12-30,dvol,60.17,60.39,,down,92,ok,Deribit,Price swings that options traders expect.
 2026-12-30 02:57 UTC,2026-12-30,open_interest,33483.4584,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-30 02:57 UTC,2026-12-30,dvol,60.24,60.39,,down,92,ok,Deribit,Price swings that options traders expect.
+2026-12-30 03:01 UTC,2026-12-30,open_interest,33460.8932,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-30 03:01 UTC,2026-12-30,dvol,60.23,60.39,,down,92,ok,Deribit,Price swings that options traders expect.
