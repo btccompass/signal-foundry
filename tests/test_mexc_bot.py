@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 import sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mexc")); import mexc_bot as B
-B.say = lambda t: None; B.where = lambda: "AU"
+B.PAUSE = 0; B.say = lambda t: None; B.where = lambda: "AU"
 KEY, SECRET = "mx0test", "s3cret"
 
 class Fake:
@@ -240,7 +240,7 @@ class T(unittest.TestCase):
         with s.assertRaises(B.Stop): s.go(2)
         s.f.status = None; s.go(2); n = len(s.f.orders); s.f.refuse = 510                                   # busy while closing: no alarm, and it goes on later
         with s.assertRaises(B.Stop): s.go(0)
-        s.assertNotIn("halted", s.st); s.assertEqual(len(s.f.orders), n); s.f.refuse = None; s.st["last"]["time"] -= B.GONE; s.go(0); s.assertEqual(s.net(), 0)
+        s.assertNotIn("halted", s.st); s.assertEqual(len(s.f.orders), n); s.f.refuse = None; s.st["last"]["time"] -= 61; s.go(0); s.assertEqual(s.net(), 0)
     def test_it_switches_to_hedge_mode_itself(s):
         s.f.mode = 2; s.go(0); s.assertEqual(s.f.mode, 1); s.go(1); s.assertGreater(s.net(), 0)
         H.f = s.f = Fake(); s.f.mode = 2; s.f.pos[1] = 3; s.st = {}
@@ -366,6 +366,27 @@ class T(unittest.TestCase):
         try: B.once()
         finally: B.account = keep[1]; B.signal = g
         s.assertEqual(s.net(), 0); s.assertFalse(os.path.exists(B.path("rehearsal.json"))); s.assertEqual(B.read("state.json")["holds"], 0); s.assertIsNone(B.read("state.json").get("halted"))
+    def test_the_rehearsal_waits_when_mexc_is_busy(s):
+        real = B.http; random.seed(5); n = [0]
+        keep = B.gone; B.gone = lambda o: bool(o.get("busy")) or keep(o)      # without the real minute
+        def busy(m, u, *a, **k):
+            if random.random() < .12: n[0] += 1; return dict(success=False, code=510, message="Requests are too frequent")
+            return real(m, u, *a, **k)
+        B.http = busy
+        try:
+            for _ in range(8): s.assertGreater(B.rehearse(s.ex), 0); s.assertEqual(s.net(), 0); s.assertFalse(os.path.exists(B.path("rehearsal.json")))
+        finally: B.http = real; B.gone = keep
+        s.assertGreater(n[0], 30); s.assertEqual(len(s.f.orders), 56)
+    def test_a_busy_answer_that_was_wrong_cannot_double_a_trade(s):
+        s.go(0); real = B.http; n = [0]
+        def liar(m, u, *a, **k):
+            j = real(m, u, *a, **k)
+            if "order/create" in u and not n[0]: n[0] = 1; return dict(success=False, code=510, message="busy")
+            return j
+        B.http = liar
+        try: s.go(2)
+        finally: B.http = real
+        s.assertFalse(s.st["pending"]); s.assertEqual(len(s.f.orders), 1); s.assertAlmostEqual(s.net(), 400, delta=2)
     def test_the_rehearsal_command(s):
         import builtins; keep = B.account, builtins.input; B.account = lambda: (s.ex, "state.json", 1000)
         try:

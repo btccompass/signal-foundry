@@ -117,13 +117,21 @@ def good(j):
     if not isinstance(j, dict) or not j.get("success"): raise Refused(f"{(j or {}).get('code')}: {(j or {}).get('message') or (j or {}).get('msg') or 'no reason given'}")
     return j.get("data")
 
+PAUSE = 4                               # seconds between tries when MEXC is busy
+def reading(f):
+    """A question to MEXC that changes nothing, asked again twice if it says there are too many. Orders never go through here."""
+    for i in range(3):
+        j = f()
+        if not isinstance(j, dict) or j.get("success") or j.get("code") != 510 or i == 2: return good(j)
+        time.sleep(PAUSE / 2 * (i + 1))
+
 class Market:
     """Public prices. No keys."""
     def __init__(s, api=API): s.api = api
     def clock(s):
         """How far this computer's clock is from MEXC's, in milliseconds. A wrong clock would make MEXC refuse every order."""
         a = time.time() * 1000; t = float(s.public("ping")); return t - (a + time.time() * 1000) / 2
-    def public(s, p): return good(http("GET", f"{s.api}/api/v1/contract/{p}"))
+    def public(s, p): return reading(lambda: http("GET", f"{s.api}/api/v1/contract/{p}"))
     def contract(s):
         d = s.public(f"detail?symbol={SYMBOL}"); d = next(x for x in d if x["symbol"] == SYMBOL) if isinstance(d, list) else d
         if d.get("state") != 0: raise Stop("MEXC has paused this contract")
@@ -148,9 +156,11 @@ class Real(Market):
     real = True
     def __init__(s, key, secret, api=API): super().__init__(api); s.key, s.secret, s.off = key, secret, None
     def private(s, method, p, x=None):
-        body = json.dumps(x, separators=(",", ":")) if method == "POST" else ""; query = urllib.parse.urlencode(sorted((x or {}).items())) if method == "GET" else ""; s.off = s.clock() if s.off is None else s.off; t = str(int(time.time() * 1000 + s.off))
-        sign = hmac.new(s.secret.encode(), (s.key + t + (body or query)).encode(), hashlib.sha256).hexdigest()
-        return good(http(method, f"{s.api}/api/v1/private/{p}" + (f"?{query}" if query else ""), {"ApiKey": s.key, "Request-Time": t, "Signature": sign}, body or None))
+        body = json.dumps(x, separators=(",", ":")) if method == "POST" else ""; query = urllib.parse.urlencode(sorted((x or {}).items())) if method == "GET" else ""; s.off = s.clock() if s.off is None else s.off
+        def send():
+            t = str(int(time.time() * 1000 + s.off)); sign = hmac.new(s.secret.encode(), (s.key + t + (body or query)).encode(), hashlib.sha256).hexdigest()
+            return http(method, f"{s.api}/api/v1/private/{p}" + (f"?{query}" if query else ""), {"ApiKey": s.key, "Request-Time": t, "Signature": sign}, body or None)
+        return reading(send) if method == "GET" else good(send())
     def ready(s):
         if s.private("GET", "position/position_mode") != 1:      # an API-only sub-account has no screen to change this on, so the bot does it
             if s.private("GET", "position/open_positions"): raise Halt("the account is in one-way mode and holds a trade. Close it, and the bot switches to Hedge Mode by itself")
@@ -312,6 +322,7 @@ def versus(ex):
 
 FORGET = 6 * 86400                       # MEXC only looks orders up for seven days
 GONE = 600                              # seconds after which an order MEXC has never heard of cannot still be on its way
+def gone(o): return time.time() - o["time"] >= (60 if o.get("busy") else GONE)      # one that MEXC turned away for being too busy: it is still asked about for a minute, because that answer could be wrong
 def resolve(ex, st, save):
     """Finds out what became of the last order, and waits until the account shows it. Nothing new is sent before that, even after a crash."""
     o = st.get("last")
@@ -320,7 +331,7 @@ def resolve(ex, st, save):
     for _ in range(12):
         f = None if time.time() - o["time"] > FORGET else ex.fate(o["tag"]); have = ex.position()
         seen = (seen + [have])[-3:]
-        if f is None and time.time() - o["time"] >= GONE and len(seen) == 3 and max(seen) - min(seen) < 1e-6: f = max(0.0, min((have - o["before"]) * o["way"], o.get("vol", 0.0)))      # MEXC sometimes loses sight of an order, so the account decides, once it reads the same three times
+        if f is None and gone(o) and len(seen) == 3 and max(seen) - min(seen) < 1e-6: f = max(0.0, min((have - o["before"]) * o["way"], o.get("vol", 0.0)))      # MEXC sometimes loses sight of an order, so the account decides, once it reads the same three times
         if f is not None:
             want = o["before"] + o["way"] * f
             if abs(have - want) < 1e-6: st.update(last=None, holds=have, sent=st.get("sent", 0) + 1); save(); filled(ex, st, o, f); return
@@ -353,7 +364,9 @@ def settle(ex, st, save, k):
         t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = secrets.token_hex(12); st["last"] = dict(tag=tag, vol=vol, before=have, way=1 if side in (1, 2) else -1, time=time.time(), seen=ask if up else bid); save()
         what = {1: "Buy", 2: "Close short", 3: "Short", 4: "Sell"}[side]
         try: ex.order(side, vol, price, tag); say(f"{what} {vol * k['size']:.4f} BTC at about ${ask if up else bid:,.0f}{'' if ex.real else ' (pretend)'}"); record(st, ex, what, vol, price)
-        except Stop as e: say(f"No clear answer to the order, so checking the account: {e}")
+        except Stop as e:
+            if "(510:" in str(e): st["last"]["busy"] = True; save()
+            say(f"No clear answer to the order, so checking the account: {e}")
         except Refused as e:
             st["last"] = None; save()
             if str(e).startswith("7008") and want and have * want > 0:      # what is left to trade is under MEXC's smallest order, so the trade is close enough
@@ -490,7 +503,7 @@ def finish_close(ex, st, save):
         try: resolve(ex, st, save)
         except Halt: st["last"] = None; save()
         except Stop:
-            if time.time() - o["time"] < GONE: raise
+            if not gone(o): raise
             st["last"] = None; save()
     st.update(goal=0.0, size=0.0, pending=True, closing=True); st.setdefault("holds", 0.0); save()
     if st.get("odd") is None and not st.get("seen_close"): st.update(holds=ex.position(), seen_close=True); save()
@@ -620,28 +633,32 @@ def tidy(ex):
     if st is None: return
     finish_close(ex, st, lambda: write(n, st)); os.remove(path(n)); tell("A rehearsal was cut short. Its trade is closed now.")
 
+def patient(f, tries=12):
+    """MEXC sometimes says it gets too many questions. In a rehearsal that means waiting a moment, not giving up with a trade open."""
+    for i in range(tries):
+        try: return f()
+        except Stop as e:
+            if i == tries - 1: raise
+            say(f"Trying again: {e}"); time.sleep(PAUSE * (1 + i / 2))
+
 def rehearse(ex):
     """A made-up week, sent through the same check() as a real one, with the whole account. What the bot remembers is read back from
     its file at every step, as after a restart. Whatever goes wrong, the trade is closed. Returns what it cost."""
     global LABEL
-    n = play_file(ex); now = datetime.now(timezone.utc); before = ex.equity(); st = {}; save = lambda: write(n, st); k = ex.contract(); LABEL = "Rehearsal: "
+    n = play_file(ex); now = datetime.now(timezone.utc); before = patient(ex.equity); st = {}; save = lambda: write(n, st); k = patient(ex.contract); LABEL = "Rehearsal: "
     try:
         for i, size in enumerate((0.0,) + PLAY):
-            t = now + timedelta(days=i); bid, ask = ex.quote(); mid = (bid + ask) / 2; st = read(n, {}) if i else {}
+            t = now + timedelta(days=i); bid, ask = patient(ex.quote); mid = (bid + ask) / 2; st = read(n, {}) if i else {}
             page = dict(as_of=f"{t - timedelta(days=1):%Y-%m-%d}", side=(size > 0) - (size < 0), price=mid, ready=True, sizes=dict(rows=[dict(times=TIMES, now=abs(size))]))
-            for go in range(8):
-                try: check(ex, st, t, save, get=lambda: page); break
-                except Stop as e:
-                    if go == 7: raise
-                    say(f"Trying again: {e}"); time.sleep(ex.wait * 5)
-            have, e = ex.position(), ex.equity(); real = have * k["size"] * mid / e
+            patient(lambda: check(ex, st, t, save, get=lambda: page))
+            have, e = patient(ex.position), patient(ex.equity); real = have * k["size"] * mid / e
             if abs(have - st["goal"]) > max(abs(st["goal"]) * .01, k["least"]) or abs(real - size) > .06 + k["least"] * k["size"] * mid / e: raise Halt(f"it should hold {words(size)}, but it holds {real:.2f} times")
-            say(f"  RIGHT  {'in cash' if not size else f'{abs(size) * 100:.0f}% ' + ('long' if size > 0 else 'short')}, and the account shows {have:g} contracts"); time.sleep(ex.wait * 2)
+            say(f"  RIGHT  {'in cash' if not size else f'{abs(size) * 100:.0f}% ' + ('long' if size > 0 else 'short')}, and the account shows {have:g} contracts"); time.sleep(PAUSE)
     except BaseException as e:
         say(f"The rehearsal stopped: {str(e) or type(e).__name__}. Closing its trade."); st = st or dict(day=None)
-        finish_close(ex, st, save); os.remove(path(n)) if os.path.exists(path(n)) else None; say("Its trade is closed."); raise
+        patient(lambda: finish_close(ex, st, save)); os.remove(path(n)) if os.path.exists(path(n)) else None; say("Its trade is closed."); raise
     finally: LABEL = ""
-    os.remove(path(n)); return before - ex.equity()
+    os.remove(path(n)); return before - patient(ex.equity)
 
 def main(a):
     if a == "loop":
