@@ -1,5 +1,11 @@
 [
  {
+  "date": "2026-12-30",
+  "level": "data",
+  "metric": "dvol",
+  "text": "Implied volatility (DVOL) could not be collected"
+ },
+ {
   "date": "2026-12-29",
   "level": "high",
   "metric": "thesis",

@@ -368,3 +368,15 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-29 22:40 UTC,2026-12-29,open_interest,33913.8486,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-29 22:40 UTC,2026-12-29,stablecoins,278.7482,279.096,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
 2026-12-29 22:40 UTC,2026-12-29,curve,0.22,0.19,pp,up,52,ok,FRED,"Below zero has often come before recessions, with long and variable lags."
+2026-12-30 00:03 UTC,2026-12-29,btc,48074.98,49024.35,$,down,29,ok,Binance,Everything else is judged against this.
+2026-12-30 00:03 UTC,2026-12-29,sma200,68229.2367,68306.7618,$,down,49,ok,"Binance close, computed here",The usual line between long uptrends and downtrends.
+2026-12-30 00:03 UTC,2026-12-29,sma365,71521.516,71628.5257,$,down,53,ok,"Binance close, computed here",CryptoQuant's dividing line between bull and bear markets.
+2026-12-30 00:03 UTC,2026-12-29,sma200w,68876.3218,68858.5153,$,up,100,ok,"Binance close, computed here","A long-run floor that has broken before, in 2022 and now."
+2026-12-30 00:03 UTC,2026-12-29,rsi_d,44.128,46.8028,,down,27,ok,"Binance close, computed here",Momentum. Oversold can stay oversold in a downtrend.
+2026-12-30 00:03 UTC,2026-12-29,rsi_w,30.5482,31.3296,,down,4,ok,"Binance close, computed here","Slower momentum, fewer false alarms."
+2026-12-30 00:03 UTC,2026-12-29,drawdown,-61.4859,-60.7254,%,down,8,ok,"Binance close, computed here",Past cycle lows were 77% to 93% down on daily closes.
+2026-12-30 00:03 UTC,2026-12-29,vol30,87.2923,87.3586,%,down,100,ok,"Binance close, computed here",How violent the market is now.
+2026-12-30 00:03 UTC,2026-12-30,fear_greed,10.0,12.0,/100,down,4,ok,Alternative.me,"Crowd mood. Extremes matter, the middle does not."
+2026-12-30 00:03 UTC,2026-12-30,funding,0.0061,0.0037,%,up,,ok,OKX,Cost of holding leveraged longs. Negative means shorts are paying.
+2026-12-30 00:03 UTC,2026-12-30,open_interest,33974.5657,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-30 00:03 UTC,2026-12-29,stablecoins,278.7388,279.096,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
