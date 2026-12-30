@@ -9,7 +9,7 @@ KEY, SECRET = "mx0test", "s3cret"
 
 class Fake:
     """One futures account in hedge mode, cross margin."""
-    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None; s.book = {}; s.days = [price] * 50; s.gap = False; s.min = 0.0; s.locked = False; s.says = {}
+    def __init__(s, cash=1000.0, price=50000.0): s.cash, s.price, s.pos, s.avg = cash, price, {1: 0, 2: 0}, {1: 0.0, 2: 0.0}; s.mode = 1; s.fill = 1.0; s.lose = 0; s.refuse = None; s.other = []; s.open = []; s.orders = []; s.state = 0; s.status = None; s.opentype = 2; s.spread = .00001; s.skew = 0; s.lag = 0; s.old = None; s.book = {}; s.days = [price] * 50; s.gap = False; s.min = 0.0; s.slip = 0.0; s.deals = {}; s.locked = False; s.says = {}
     def equity(s): return s.cash + 1e-4 * (s.pos[1] * (s.price - s.avg[1]) - s.pos[2] * (s.price - s.avg[2]))
     def shown(s):
         """A slow exchange goes on showing the old position for a while."""
@@ -27,7 +27,7 @@ class Fake:
         else:
             if (s.pos[w] + v) * 1e-4 * px / o["leverage"] > s.equity(): return dict(success=False, code=2005, message="balance insufficient")
             s.avg[w] = (s.avg[w] * s.pos[w] + px * v) / (s.pos[w] + v); s.pos[w] += v
-        s.cash -= 1e-4 * v * px * .0008; s.book[o["externalOid"]] = v; assert len(o["externalOid"]) <= 32; return dict(success=True, code=0, data=dict(orderId="1", ts=1))
+        s.cash -= 1e-4 * v * px * .0008; s.book[o["externalOid"]] = v; s.deals[o["externalOid"]] = px * (1 + s.slip * (1 if side in (1, 2) else -1)); assert len(o["externalOid"]) <= 32; return dict(success=True, code=0, data=dict(orderId="1", ts=1))
 
 class H(BaseHTTPRequestHandler):
     f = None
@@ -58,7 +58,7 @@ class H(BaseHTTPRequestHandler):
         if p == "account/assets": return ok([dict(currency="BTC", equity=9), dict(currency="USDT", equity=f.equity())])
         if p == "position/open_positions": return ok([dict(symbol="BTC_USDT", positionType=w, openType=f.opentype, state=1, holdVol=v) for w, v in f.shown().items() if v] + f.other)
         if p.startswith("order/external/BTC_USDT/"):
-            v = f.book.get(p.split("/")[-1]); return ok(dict(state=3, dealVol=v)) if v is not None else s.out(dict(success=False, code=2040, message="order not exist"))
+            v = f.book.get(p.split("/")[-1]); return ok(dict(state=3, dealVol=v, dealAvgPrice=f.deals[p.split("/")[-1]], takerFee=.01, makerFee=0)) if v is not None else s.out(dict(success=False, code=2040, message="order not exist"))
         if p == "order/create":
             r = f.order(json.loads(body))
             if f.lose: f.lose -= 1; return s.out({}, 504)
@@ -387,6 +387,38 @@ class T(unittest.TestCase):
             B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "x"}); B.alive(0); s.assertEqual(got[-1][1], "3h"); B.write("settings.json", {**B.DEFAULTS, "phone_alerts": "x", "computer_is_on": "part of the day"}); B.alive(0); s.assertEqual(got[-1][1], "25h"); s.assertIn("turn it on", got[-1][0])
             n = len(got); B.fine(0); B.trouble("x", 22 * 3600); s.assertEqual(len(got), n); B.trouble("x", 31 * 3600); s.assertEqual(len(got), n + 1)
         finally: B.phone = keep
+    def watch(s, size, price=None, order_price=None, **k):
+        """One day: the page's closing price, then a check and the comparison. The clock of the orders is put right after that close."""
+        s.f.price = price or s.f.price; pg = s.page(size, **k)(); s.f.price = order_price or s.f.price; keep = B.time.time; at = s.now.timestamp() + s.late * 60 - 3600
+        B.time.time = lambda: at
+        try: s.ex.off = None; B.check(s.ex, s.st, s.now, lambda: B.write("state.json", s.st), None, lambda: pg)
+        finally: B.time.time = keep; s.ex.off = None
+        B.score(s.ex, s.st); s.now += timedelta(days=1); return B.read("score.json")
+    def told(s):
+        s.late = 5; s.said = []; keep = B.tell; B.tell = s.said.append; s.addCleanup(lambda: setattr(B, "tell", keep))
+    def test_a_good_trade_matches_the_plan(s):
+        s.told(); s.watch(0); s.watch(2, 50000); s.watch(2, 55000); s.watch(1.5, 60000); s.watch(1.5, 61000); a = s.watch(0, 63000); s.assertEqual(len(a["trades"]), 1); x = a["trades"][0]; s.assertAlmostEqual(x["plan"], x["got"], delta=1.0); s.assertGreater(x["got"], 40); s.assertEqual(x["orders"], 3); s.assertEqual(a.get("warnings", []), []); s.assertAlmostEqual(a["ratio"], 1, delta=.01); s.assertIn("Trade finished", s.said[-1])
+        with open(B.path("fills.csv")) as f: s.assertEqual(len(f.readlines()), 4)
+        s.watch(-3, 60000); a = s.watch(0, 50000); s.assertEqual(len(a["trades"]), 2); s.assertAlmostEqual(a["trades"][1]["plan"], 50, delta=2); s.assertAlmostEqual(a["trades"][1]["got"], a["trades"][1]["plan"], delta=1)
+    def test_straight_from_a_long_to_a_short(s):
+        s.told(); s.watch(0); s.watch(2, 50000); s.watch(-2, 55000); a = s.watch(0, 50000); s.assertEqual([x["side"] for x in a["trades"]], [1, -1]); [s.assertAlmostEqual(x["plan"], x["got"], delta=1.2) for x in a["trades"]]
+    def test_late_and_dear_orders_are_reported(s):
+        s.told(); s.watch(0); s.late = 180; a = s.watch(2, 50000, 51000); w = a["warnings"][0][1]; s.assertIn("3.0 hours after", w); s.assertIn("moved 2.0% against", w); s.late = 5; s.f.slip = .004; a = s.watch(1, 52000); s.assertIn("0.40% worse", a["warnings"][-1][1])
+    def test_money_in_and_out_is_not_a_gap(s):
+        s.told(); s.watch(0); s.f.cash = 3000; a = s.watch(0); s.assertEqual(a["ratio"], 1); s.watch(1, 50000); s.f.cash += 50; a = s.watch(1, 50000); s.assertAlmostEqual(a["ratio"], 1, delta=.005); s.assertEqual(a.get("warnings", []), [])
+        s.f.cash += 0; B.rebase(s.ex); was = a["ratio"]; s.f.cash -= 40; a = s.watch(1, 50000); s.assertAlmostEqual(a["ratio"], was, delta=.002)
+    def test_a_trade_that_was_missed_is_seen(s):
+        s.told(); s.watch(0); s.watch(2, 50000); s.f.pos = {1: 0, 2: 0}; s.f.cash = s.f.equity(); s.st["holds"] = 0.0; s.f.price = 53000; B.score(s.ex, s.st); a = B.read("score.json"); s.assertTrue(any("size does not match" in w[1] for w in a["warnings"])); s.assertTrue(any("behind the plan" in w[1] for w in a["warnings"])); n = len(a["warnings"]); B.score(s.ex, s.st); s.assertEqual(len(B.read("score.json")["warnings"]), n)
+    def test_a_trade_under_way_at_the_start_is_not_counted(s):
+        s.told(); s.watch(3, 50000); a = s.watch(3, 60000); s.assertEqual((a["v"], a["ratio"], a.get("warnings")), (1.0, 1.0, None)); s.watch(0, 60000); a = s.watch(2, 60000); s.assertEqual(a["k"], 2); s.assertIsNone(a.get("warnings"))
+    def test_a_missed_day_is_reported(s):
+        s.told(); s.watch(0); s.now += timedelta(days=2); a = s.watch(0); s.assertIn("2 days were missed", a["warnings"][-1][1]); s.assertEqual(len(a["warnings"]), 1); s.assertEqual(len(s.watch(0)["warnings"]), 1)
+    def test_the_comparison_can_never_stop_a_trade(s):
+        s.told(); s.watch(0)
+        with open(B.path("score.json"), "w") as f: f.write("broken")
+        keep = B.closed; B.closed = lambda d: 1 / 0
+        try: s.late = 5; s.f.price = 50000; B.check(s.ex, s.st, s.now, lambda: None, None, s.page(2)); B.score(s.ex, s.st); s.assertAlmostEqual(s.net(), 400, delta=3)
+        finally: B.closed = keep
     def test_two_copies(s):
         p = B.lock()
         with open(p, "w") as f: f.write(str(os.getpid()))

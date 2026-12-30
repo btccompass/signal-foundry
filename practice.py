@@ -56,7 +56,7 @@ def run(now=None, page=None, kind=None):
     try:
         for money in START:
             B.HERE = f"{base}/{money}"; os.makedirs(B.HERE, exist_ok=True); st = B.read("pretend_state.json", {}); was = old.get("accounts", {}).get(str(money), {}); problem = None; said.clear(); ex = kind(money)
-            try: B.check(ex, st, now, lambda: B.write("pretend_state.json", st), money, lambda: page)
+            try: B.check(ex, st, now, lambda: B.write("pretend_state.json", st), money, lambda: page); B.score(ex, st); B.write("pretend_state.json", st)
             except (B.Stop, B.Refused) as e: problem = str(e)
             except B.Halt as e: problem = str(e); st["halted"] = str(e); B.write("pretend_state.json", st)
             except Exception as e: problem = f"{type(e).__name__}: {str(e)[:120]}"
@@ -67,7 +67,7 @@ def run(now=None, page=None, kind=None):
             orders = []
             if os.path.exists(B.path("pretend_trades.csv")):
                 with open(B.path("pretend_trades.csv"), encoding="utf-8") as f: orders = list(csv.DictReader(f))
-            out["accounts"][str(money)] = dict(start=money, value=value, size=st.get("size", 0.0) if st.get("joined") else 0.0, contracts=ex.a["vol"], entry=ex.a["price"] if ex.a["vol"] else None, fees=round(ex.a["fees"], 2), funding=round(ex.a["funding"], 2), waiting=bool(st) and not st.get("joined"), halted=st.get("halted"), problem=problem, orders=orders[-60:], log=log); print(f"Practice ${money}:", value, "|", problem or "ok", "|", "; ".join(said))
+            out["accounts"][str(money)] = dict(start=money, value=value, size=st.get("size", 0.0) if st.get("joined") else 0.0, contracts=ex.a["vol"], entry=ex.a["price"] if ex.a["vol"] else None, fees=round(ex.a["fees"], 2), funding=round(ex.a["funding"], 2), waiting=bool(st) and not st.get("joined"), track={x: B.read("pretend_score.json", {}).get(x) for x in ("since", "ratio", "trades", "warnings")}, halted=st.get("halted"), problem=problem, orders=orders[-60:], log=log); print(f"Practice ${money}:", value, "|", problem or "ok", "|", "; ".join(said))
     finally: B.HERE, B.say = keep
     d = now.strftime("%Y-%m-%d")
     if not out["drill"] or out["drill"]["day"] != d or not out["drill"]["ok"]:

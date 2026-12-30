@@ -180,6 +180,8 @@ class Real(Market):
         except Refused as e:
             if str(e).startswith("2040") or "not exist" in str(e).lower(): return None
             raise Stop(f"MEXC would not say what became of the last order ({e})")
+        num = lambda k: float(d.get(k) or 0)
+        s.deal = dict(tag=tag, price=num("dealAvgPrice"), fee=num("takerFee") + num("makerFee")) if d else None
         return float(d["dealVol"]) if d and int(d["state"]) in (3, 4, 5) else None
     wait = 2.0
 
@@ -203,7 +205,7 @@ class Pretend(Market):
     def order(s, side, vol, price, tag):
         bid, ask = s.quote(); k = s.contract()["size"]; px = ask if side in (1, 2) else bid; a = s.a; n = vol if side in (1, 2) else -vol
         a["cash"] += a["vol"] * k * (px - a["price"]) - vol * k * px * FEE; a["fees"] += vol * k * px * FEE; a["vol"] = round(a["vol"] + n, 8); a["price"] = px; a["last"] = [tag, vol]; s.save(); return {"orderId": "pretend"}
-    def fate(s, tag): x = s.a.get("last"); return float(x[1]) if x and x[0] == tag else 0.0
+    def fate(s, tag): x = s.a.get("last"); s.deal = dict(tag=tag, price=s.a["price"], fee=x[1] * s.contract()["size"] * s.a["price"] * FEE) if x and x[0] == tag else None; return float(x[1]) if x and x[0] == tag else 0.0
 
 # ---------- what the page says ----------
 def signal(now, get=None):
@@ -232,6 +234,82 @@ def record(st, ex, what, vol, price):
         if new: w.writerow(["time_utc", "what", "contracts", "limit_price", "answer_for"])
         w.writerow([f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}", LABEL + what, vol, price, st["day"]])
 
+# ---------- what we got against what the plan expected ----------
+# This only watches. Whatever goes wrong in here can never stop or change a trade.
+SLOW, POOR, MOVED, GAP, SHAPE = 60, .2, 1.0, .03, .08      # minutes after the close; % worse than the price on the screen; % the market moved against us before the order; a growing gap to the plan; a wrong size
+PLAN_FEE, PLAN_LONG, PLAN_SHORT = .0013, .12, .05          # what the plan's own test charges: each order, and a year of holding a long or a short
+def score_file(ex): return "score.json" if ex.real else "pretend_score.json"
+def closed(day): return datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() + 86400
+def filled(ex, st, o, vol):
+    """One line for every order: the plan's price, the price on the screen when it was sent, the price really paid, how late, and the fee."""
+    try:
+        pg = st.get("page"); d = getattr(ex, "deal", None) or {}; paid = d.get("price") if d.get("tag") == o["tag"] else 0
+        if not pg or not vol or not o.get("seen"): return
+        w = o["way"]; late = (o["time"] - closed(pg["day"])) / 60; moved = (o["seen"] / pg["price"] - 1) * 100 * w; worse = (paid / o["seen"] - 1) * 100 * w if paid else None
+        x = dict(time_utc=f"{datetime.fromtimestamp(o['time'], timezone.utc):%Y-%m-%d %H:%M:%S}", what=LABEL + ("buy" if w > 0 else "sell"), contracts=vol, plan_day=pg["day"], plan_price=pg["price"], seen_price=o["seen"], paid_price=paid or "", minutes_after_close=round(late, 1), moved_against_pct=round(moved, 3), worse_than_seen_pct="" if worse is None else round(worse, 3), fee=round(d.get("fee") or 0, 4) if paid else "")
+        p = path("fills.csv" if ex.real else "pretend_fills.csv"); new = not os.path.exists(p)
+        with open(p, "a", newline="", encoding="utf-8") as f:
+            c = csv.DictWriter(f, list(x))
+            if new: c.writeheader()
+            c.writerow(x)
+        if LABEL: return
+        st.setdefault("fills", []).append([round(late, 1), round(moved, 3), None if worse is None else round(worse, 3)]); st["fills"] = st["fills"][-40:]; bad = []
+        if late > SLOW and st.get("goal"): bad.append(f"it was {late / 60:.1f} hours after the day closed")
+        if moved > MOVED: bad.append(f"the price had moved {moved:.1f}% against us since the close")
+        if worse is not None and worse > POOR: bad.append(f"the price was {worse:.2f}% worse than the one on the screen")
+        if bad: warn(ex, "An order went through, but " + " and ".join(bad) + ".")
+    except Exception as e: say(f"(the order could not be written down: {type(e).__name__} {str(e)[:60]})")
+
+def warn(ex, t):
+    a = read(score_file(ex), {}); a["warnings"] = (a.get("warnings", []) + [[f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M}", t]])[-30:]; write(score_file(ex), a); tell(t)
+
+def rebase(ex):
+    """After a test or a rehearsal the account is a little smaller for a reason that has nothing to do with the plan."""
+    a = read(score_file(ex))
+    if a and "v" in a: a["again"] = True; write(score_file(ex), a)
+
+def score(ex, st):
+    """Keeps a second, perfect account that trades at the plan's own closing prices, and compares. Both are marked at the same moment's price."""
+    try:
+        pg = st.get("page")
+        if not pg or st.get("pending") or st.get("last"): return
+        a = read(score_file(ex), {}); bid, ask = ex.quote(); mid = (bid + ask) / 2; eq = ex.equity(); k = ex.contract(); have = ex.position()
+        if eq <= 0: return
+        sign = lambda x: (x > 0) - (x < 0); news = []
+        if "v" not in a: a.update(since=pg["day"], day="", v=1.0, q=0.0, k=0.0, last=pg["price"], wait=sign(pg["size"]), unit=1 / eq, ratio=None, best=1.0, idx=1.0, sent=st.get("sent", 0), hist=[], trades=[], open=None, over=None)
+        if pg["day"] > a["day"]:
+            days = (closed(pg["day"]) - closed(a["day"])) / 86400 if a["day"] else 0
+            if days > 1.5: news.append(f"{days - 1:.0f} {'day was' if days < 2.5 else 'days were'} missed before {pg['day']}. A decision on {'that day' if days < 2.5 else 'those days'} came late or not at all.")      # the page only gives the newest day, so the perfect account missed them too
+            a["v"] += a["q"] * (pg["price"] - a["last"]) - abs(a["q"]) * a["last"] * (PLAN_LONG if a["q"] > 0 else PLAN_SHORT) * days / 365; a["last"] = pg["price"]; a["day"] = pg["day"]
+            if a["wait"] and sign(pg["size"]) != a["wait"]: a["wait"] = 0      # a trade that was under way at the start is not ours, and not the perfect account's either
+            size = 0.0 if a["wait"] else pg["size"]; before = a["v"]
+            if abs(size - a["k"]) > 5e-4: q = size * a["v"] / pg["price"]; a["v"] -= abs(q - a["q"]) * pg["price"] * PLAN_FEE; turned = sign(size) != sign(a["k"])
+            else: q, turned = a["q"], False
+            if turned:
+                if a["open"]: a["over"] = dict(a["open"], end=pg["day"], plan=round((a["v"] / a["open"]["v0"] - 1) * 100, 1))
+                a["open"] = dict(start=pg["day"], side=sign(size), v0=a["v"] if a["k"] else before, i0=None if a["k"] else a["idx"]) if size else None      # after a turn, the new trade starts from what the old one left
+            a.update(q=q, k=size)
+        ideal = a["v"] + a["q"] * (mid - a["last"]); mine = have * k["size"] * mid / eq; want = a["q"] * mid / ideal; off = abs(mine - want) > max(SHAPE * max(1.0, abs(want)), 1.5 * k["least"] * k["size"] * mid / eq)
+        if a["ratio"] is None or a.pop("again", None): a["ratio"] = a["ratio"] or 1.0; a["unit"] = a["ratio"] * ideal / eq
+        ratio = eq * a["unit"] / ideal
+        if a["sent"] == st.get("sent", 0) and not off and abs(ratio / a["ratio"] - 1) > .015: a["unit"] *= a["ratio"] / ratio; ratio = a["ratio"]      # nothing was traded and the size is right, so money went in or out
+        a.update(ratio=ratio, sent=st.get("sent", 0), idx=eq * a["unit"], best=max(a["best"], ratio))
+        if off and a.get("told_size") != a["day"]: a["told_size"] = a["day"]; news.append(f"The size does not match the plan. The plan holds {words(round(want, 2))}, the account {words(round(mine, 2))}.")
+        if ratio < a["best"] * (1 - GAP): news.append(f"The account has fallen {(1 - ratio / a['best']) * 100:.1f}% behind the plan."); a["best"] = ratio
+        if not a["hist"] or a["hist"][-1][0] < a["day"]: a["hist"] = (a["hist"] + [[a["day"], round(a["idx"], 5), round(ideal, 5), round((ratio - 1) * 100, 2)]])[-1500:]
+        done = a["over"]
+        if done and (not have or sign(have) != done["side"]):
+            f = st.pop("fills", []); w = [x[2] for x in f if x[2] is not None]; got = round((a["idx"] / done["i0"] - 1) * 100, 1); a["trades"] = (a["trades"] + [dict(start=done["start"], end=done["end"], side=done["side"], plan=done["plan"], got=got, orders=len(f), slowest=max([x[0] for x in f], default=None), worse=round(sum(w) / len(w), 3) if w else None)])[-300:]; a["over"] = None
+            if a["open"] and a["open"]["i0"] is None: a["open"]["i0"] = a["idx"]
+        write(score_file(ex), a)
+        if done and not a["over"]: x = a["trades"][-1]; tell(f"Trade finished. The plan made {x['plan']:+.1f}%, the account {x['got']:+.1f}%." + (f" {x['orders']} orders, the slowest {x['slowest']:.0f} minutes after the close" + (f", on average {abs(x['worse']):.2f}% {'worse' if x['worse'] > 0 else 'better'} than the price on the screen." if x["worse"] is not None else ".") if x["orders"] else ""))
+        for t in news: warn(ex, t)
+    except Exception as e: say(f"(the comparison with the plan did not work: {type(e).__name__} {str(e)[:60]})")
+
+def versus(ex):
+    a = read(score_file(ex), {})
+    return "" if a.get("ratio") is None else f"Against the plan since {a['since']}: {(a['ratio'] - 1) * 100:+.1f}%, {len(a['trades'])} finished trades."
+
 FORGET = 6 * 86400                       # MEXC only looks orders up for seven days
 GONE = 600                              # seconds after which an order MEXC has never heard of cannot still be on its way
 def resolve(ex, st, save):
@@ -245,7 +323,7 @@ def resolve(ex, st, save):
         if f is None and time.time() - o["time"] >= GONE and len(seen) == 3 and max(seen) - min(seen) < 1e-6: f = max(0.0, min((have - o["before"]) * o["way"], o.get("vol", 0.0)))      # MEXC sometimes loses sight of an order, so the account decides, once it reads the same three times
         if f is not None:
             want = o["before"] + o["way"] * f
-            if abs(have - want) < 1e-6: st.update(last=None, holds=have); save(); return
+            if abs(have - want) < 1e-6: st.update(last=None, holds=have, sent=st.get("sent", 0) + 1); save(); filled(ex, st, o, f); return
         time.sleep(ex.wait)
     if f is not None and time.time() - o["time"] > 1800: raise Halt(f"the last order should have left {want:g} contracts, but the account holds {have:g}")
     raise Stop("the last order is not settled in the account yet. Nothing more is sent now, and the next check looks again")
@@ -272,7 +350,7 @@ def settle(ex, st, save, k):
         bid, ask = ex.quote(); closing = have != 0 and (have * want <= 0 or abs(want) < abs(have))
         vol = abs(have) if closing and have * want <= 0 else abs(gap); up = have < 0 if closing else want > 0
         side = (2 if have < 0 else 4) if closing else (1 if want > 0 else 3)
-        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = secrets.token_hex(12); st["last"] = dict(tag=tag, vol=vol, before=have, way=1 if side in (1, 2) else -1, time=time.time()); save()
+        t = k["tick"]; price = round(math.ceil(ask * (1 + REACH) / t) * t if up else math.floor(bid * (1 - REACH) / t) * t, 8); vol = round(vol / k["step"]) * k["step"]; tag = secrets.token_hex(12); st["last"] = dict(tag=tag, vol=vol, before=have, way=1 if side in (1, 2) else -1, time=time.time(), seen=ask if up else bid); save()
         what = {1: "Buy", 2: "Close short", 3: "Short", 4: "Sell"}[side]
         try: ex.order(side, vol, price, tag); say(f"{what} {vol * k['size']:.4f} BTC at about ${ask if up else bid:,.0f}{'' if ex.real else ' (pretend)'}"); record(st, ex, what, vol, price)
         except Stop as e: say(f"No clear answer to the order, so checking the account: {e}")
@@ -313,7 +391,7 @@ def check(ex, st, now, save, start=None, get=None):
         st.update(size=0.0, holds=0.0, goal=0.0, pending=False, day=None, joined=False, start=e); save()
     if not st["pending"] and not st.get("last"): steady(ex, st, save)
     if "leaving" in st: leave(ex, st, save, k)
-    try: s = signal(now, get)
+    try: s = signal(now, get); st["page"] = dict(day=s["day"], price=s["price"], size=s["size"])
     except Stop as e:
         if st["pending"]:                                  # a decision that is half carried out is finished without the page. An old one is only finished on the way out
             if st["day"] != (now - timedelta(days=1)).strftime("%Y-%m-%d"):
@@ -431,7 +509,7 @@ def once():
             stopped(); return
         p = lock(); ex, name, start = account(); tidy(ex); st = read(name, {}); check(ex, st, datetime.now(timezone.utc), lambda: write(name, st), start)
         say(f"{'REAL' if ex.real else 'Pretend'} account ${ex.equity():,.2f}. Holding {words(st['size']) if st.get('joined') else 'cash'}.")
-        fine(); report(st)
+        fine(); score(ex, st); write(name, st); report(st)
     except Stop as e: say(f"No trade this time: {e}."); trouble(e); report(st, e)
     except Refused as e: say(f"MEXC said no: {e}."); trouble(f"MEXC said no ({e})"); report(st, f"MEXC said no ({e})")
     except Exception as e:                                 # anything unforeseen: nothing more is done now, and the next check starts afresh
@@ -582,7 +660,7 @@ def main(a):
         p = lock()
         try:
             if (read(name) or {}).get("holds"): raise Halt("the bot is in a trade. Run the test when it is in cash")
-            cost = order_test(ex); say(f"The {'account' if ex.real else 'pretend account'} works. All four orders were filled and read back. The test cost ${max(cost, 0):.3f}."); return True
+            cost = order_test(ex); say(f"The {'account' if ex.real else 'pretend account'} works. All four orders were filled and read back. The test cost ${max(cost, 0):.3f}."); rebase(ex); return True
         finally: os.remove(p)
     elif a == "rehearse":
         import signal as signals; signals.signal(signals.SIGTERM, lambda *_: sys.exit(1))
@@ -593,7 +671,7 @@ def main(a):
         try:
             tidy(ex)
             if ex.position(): raise Halt("the account already holds a trade")
-            cost = rehearse(ex); tell("The rehearsal went right: opened, cut twice, turned to a short, cut and closed. The account is in cash."); say(f"It cost ${cost:,.2f}."); return True
+            cost = rehearse(ex); rebase(ex); tell("The rehearsal went right: opened, cut twice, turned to a short, cut and closed. The account is in cash."); say(f"It cost ${cost:,.2f}."); return True
         except (Stop, Halt, Refused):
             if os.path.exists(path(play_file(ex))): tell("The rehearsal's trade is NOT closed yet. It goes on trying by itself. You can also close it in MEXC's app.")
             raise
@@ -614,7 +692,7 @@ def main(a):
     elif a == "check":
         checklist()
     elif a == "status":
-        ex, name, _ = account(); st = read(name, {}); say(f"{'REAL' if ex.real else 'Pretend'} account ${ex.equity():,.2f}. Position {ex.position():g} contracts. {('Stopped: ' + st['halted']) if st.get('halted') else ''}")
+        ex, name, _ = account(); st = read(name, {}); say(f"{'REAL' if ex.real else 'Pretend'} account ${ex.equity():,.2f}. Position {ex.position():g} contracts. {versus(ex)} {('Stopped: ' + st['halted']) if st.get('halted') else ''}")
     elif a == "close":
         ex, name, _ = account()
         if ex.real and input("This closes your REAL trade. Type CLOSE to go on: ").strip() != "CLOSE": return
