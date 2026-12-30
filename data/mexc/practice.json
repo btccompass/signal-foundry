@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-30 02:10 UTC",
+ "updated": "2026-12-30 02:45 UTC",
  "started": "2026-12-28 09:16 UTC",
  "source": "MEXC",
- "runs": 48,
+ "runs": 49,
  "okx_runs": 0,
  "accounts": {
   "1000": {
@@ -14,6 +14,12 @@
    "fees": 0.0,
    "funding": 0.0,
    "waiting": false,
+   "track": {
+    "since": "2026-12-29",
+    "ratio": 1.0,
+    "trades": [],
+    "warnings": null
+   },
    "halted": null,
    "problem": null,
    "orders": [],
@@ -44,6 +50,12 @@
    "fees": 0.0,
    "funding": 0.0,
    "waiting": false,
+   "track": {
+    "since": "2026-12-29",
+    "ratio": 1.0,
+    "trades": [],
+    "warnings": null
+   },
    "halted": null,
    "problem": null,
    "orders": [],
