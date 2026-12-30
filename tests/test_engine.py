@@ -345,6 +345,10 @@ class MainPlan(unittest.TestCase):
         def down(a, b): raise RuntimeError("down")
         n, o, _ = L.go(st, day="2027-01-03", main=0.0, rates=down, h=5); self.assertEqual(o, []); self.assertTrue(n["main_waiting"])
         n, o, _ = L.go(n, day="2027-01-03", main=0.0, rates=down, h=6); self.assertEqual({x["order"] for x in o}, {"Close the short"}); self.assertIsNone(n["accounts"]["main"]["fut"]); self.assertEqual(n["funding_estimated"], 1); self.assertLess(n["accounts"]["main"]["cash"], 10000 - 10)
+    def test_the_next_trade_numbers(self):
+        sys.path.insert(0, f"{ROOT}/tools"); import next_trade as N; o = N.main(); json.dumps(o); m = json.load(open(f"{ROOT}/data/main.json"))
+        self.assertEqual(o["today"]["average"], round(m["average"])); self.assertEqual(o["as_of"], m["as_of"]); self.assertEqual([a["first_after_days"] for a in o["after_the_last_three_lows"]], [31, 22, 44]); self.assertEqual([a["lasting_after_days"] for a in o["after_the_last_three_lows"]], [40, 64, 44])
+        self.assertEqual(N.path([100.0] * 49 + [90.0], .01)["days_until_it_crosses"], 10); self.assertIsNone(N.path([100.0] * 49 + [90.0], -.01)["days_until_it_crosses"])
     def test_every_trade_has_a_reason_to_end(self):
         d = self.d.loc[swing.START:]; T = swing.trades(d, swing.account(d.close, d["size"])); self.assertEqual({x["why_exit"] for x in T if x["end"]}, {"average", "money", "cycle"}); self.assertEqual([x["why_exit"] for x in T if x["start"] >= "2026"], ["average", "average", "money", "cycle"])
     def test_the_live_account_waits_when_it_should(self):
