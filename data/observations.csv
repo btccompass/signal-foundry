@@ -567,3 +567,6 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-31 22:16 UTC,2026-12-30,tga,925.189,872.525,$bn,up,89,ok,FRED,Cash the Treasury holds outside markets. Rising drains liquidity.
 2026-12-31 22:16 UTC,2026-12-30,us2y,4.83,4.85,%,down,86,ok,FRED,
 2026-12-31 22:16 UTC,2026-12-31,net_liquidity,5803.172,5824.848,$bn,down,20,ok,"FRED, computed here",Fed assets minus Treasury cash minus reverse repo. A rough gauge of dollars in markets.
+2026-12-31 23:13 UTC,2026-12-31,open_interest,33830.4229,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-31 23:13 UTC,2026-12-31,dvol,60.46,61.11,,down,92,ok,Deribit,Price swings that options traders expect.
+2026-12-31 23:13 UTC,2026-12-31,stablecoins,278.6063,278.6246,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
