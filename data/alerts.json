@@ -1,5 +1,17 @@
 [
  {
+  "date": "2026-12-31",
+  "level": "high",
+  "metric": "realized_price",
+  "text": "Bitcoin closed above its realised price ($49,295)"
+ },
+ {
+  "date": "2026-12-31",
+  "level": "medium",
+  "metric": "fear_greed",
+  "text": "Fear & Greed moved +3.7 standard deviations in one reading (10.00 to 19.00)"
+ },
+ {
   "date": "2026-12-30",
   "level": "data",
   "metric": "dvol",

@@ -1,12 +1,12 @@
 {
- "updated": "2026-12-30 23:14 UTC",
- "as_of": "2026-12-29",
+ "updated": "2026-12-31 00:10 UTC",
+ "as_of": "2026-12-30",
  "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
  "money": 1,
  "where": [
-  "Bitcoin closed at $48,075 on 29 December 2026. That is -2% on the day, 0% on the week and -20% on the month.",
-  "It is 61% below its record close of $124,824, and 12% above the lowest close since then, $43,079 on 5 December 2026.",
+  "Bitcoin closed at $50,000 on 30 December 2026. That is +4% on the day, +6% on the week and -16% on the month.",
+  "It is 60% below its record close of $124,824, and 16% above the lowest close since then, $43,079 on 5 December 2026.",
   "The main plan says: Stay in cash. The cycle plan says: Buy. 12 of the 17 indicators say cheap."
  ],
  "conditions": [
@@ -33,7 +33,7 @@
     {
      "key": "low",
      "name": "Time since the low",
-     "now": "24 days",
+     "now": "25 days",
      "side": "mixed",
      "text": "The lowest daily close since the top is $43,079, on 5 December 2026. A low is only certain long after it."
     }
@@ -125,9 +125,9 @@
     {
      "key": "d200",
      "name": "200-day average",
-     "now": "$68,229",
+     "now": "$68,157",
      "side": "bad",
-     "text": "The price is 30% below it."
+     "text": "The price is 27% below it."
     }
    ]
   },
@@ -151,9 +151,9 @@
     {
      "key": "model",
      "name": "Long-run growth line",
-     "now": "$76,119",
+     "now": "$76,186",
      "side": "good",
-     "text": "The lowest line of a long-run price model. The price is 37% below it. It can stay under it for months, so it is not a floor."
+     "text": "The lowest line of a long-run price model. The price is 34% below it. It can stay under it for months, so it is not a floor."
     }
    ]
   },
@@ -163,7 +163,7 @@
     {
      "key": "mood",
      "name": "Fear & Greed",
-     "now": "10 of 100",
+     "now": "19 of 100",
      "side": "good",
      "text": "The crowd is very afraid, as it is near lows."
     },
@@ -199,8 +199,8 @@
  "looking": [
   {
    "done": false,
-   "what": "A daily close above $54,549",
-   "why": "The 50-day average, where the main plan can go long. The price is 12% below it."
+   "what": "A daily close above $54,073",
+   "why": "The 50-day average, where the main plan can go long. The price is 8% below it."
   },
   {
    "done": true,
@@ -210,7 +210,7 @@
   {
    "done": false,
    "what": "The low at $43,079 to hold for 40 days",
-   "why": "It has held for 24. A daily close below it means the low is not in."
+   "why": "It has held for 25. A daily close below it means the low is not in."
   },
   {
    "done": false,
@@ -261,9 +261,7 @@
   }
  ],
  "wrong": "A daily close below $43,079 would mean the low is not in. The main danger is stocks: a fall of about 21% would take the S&P 500 to its 200-week average, and Bitcoin would probably fall with it.",
- "changed": [
-  "US stocks: helped the day before, hurting now."
- ],
+ "changed": [],
  "missing": [],
  "sides": {
   "season": "good",
@@ -289,7 +287,7 @@
  },
  "votes": 12,
  "before": {
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "sides": {
    "season": "good",
    "low": "mixed",
@@ -298,7 +296,7 @@
    "conditions": "bad",
    "two_year": "good",
    "rates": "mixed",
-   "stocks": "good",
+   "stocks": "bad",
    "economy": "good",
    "credit": "mixed",
    "band": "bad",

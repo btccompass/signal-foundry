@@ -471,3 +471,16 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-30 22:19 UTC,2026-12-30,curve,0.23,0.22,pp,up,53,ok,FRED,"Below zero has often come before recessions, with long and variable lags."
 2026-12-30 23:14 UTC,2026-12-30,open_interest,32014.0287,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-30 23:14 UTC,2026-12-30,stablecoins,278.6813,278.7469,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-31 00:10 UTC,2026-12-30,btc,49999.98,48074.98,$,up,30,ok,Binance,Everything else is judged against this.
+2026-12-31 00:10 UTC,2026-12-30,sma200,68156.9466,68229.2367,$,down,49,ok,"Binance close, computed here",The usual line between long uptrends and downtrends.
+2026-12-31 00:10 UTC,2026-12-30,sma365,71416.2324,71521.516,$,down,53,ok,"Binance close, computed here",CryptoQuant's dividing line between bull and bear markets.
+2026-12-31 00:10 UTC,2026-12-30,sma200w,68895.1713,68876.3218,$,up,100,ok,"Binance close, computed here","A long-run floor that has broken before, in 2022 and now."
+2026-12-31 00:10 UTC,2026-12-30,rsi_d,50.3269,44.128,,up,47,ok,"Binance close, computed here",Momentum. Oversold can stay oversold in a downtrend.
+2026-12-31 00:10 UTC,2026-12-30,rsi_w,32.3583,31.3296,,up,5,ok,"Binance close, computed here","Slower momentum, fewer false alarms."
+2026-12-31 00:10 UTC,2026-12-30,drawdown,-59.9438,-61.4859,%,up,12,ok,"Binance close, computed here",Past cycle lows were 77% to 93% down on daily closes.
+2026-12-31 00:10 UTC,2026-12-30,vol30,88.7769,87.2923,%,up,100,ok,"Binance close, computed here",How violent the market is now.
+2026-12-31 00:10 UTC,2026-12-31,fear_greed,19.0,10.0,/100,up,11,ok,Alternative.me,"Crowd mood. Extremes matter, the middle does not."
+2026-12-31 00:10 UTC,2026-12-31,funding,0.0043,0.0044,%,down,,ok,OKX,Cost of holding leveraged longs. Negative means shorts are paying.
+2026-12-31 00:10 UTC,2026-12-31,open_interest,32312.8244,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-31 00:10 UTC,2026-12-31,dvol,60.99,61.11,,down,94,ok,Deribit,Price swings that options traders expect.
+2026-12-31 00:10 UTC,2026-12-30,stablecoins,278.6729,278.7469,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
