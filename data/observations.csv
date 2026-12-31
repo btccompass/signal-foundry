@@ -532,3 +532,7 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2026-12-31 14:32 UTC,2026-12-31,open_interest,35629.6664,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2026-12-31 14:32 UTC,2026-12-31,dvol,59.04,61.11,,down,88,ok,Deribit,Price swings that options traders expect.
 2026-12-31 14:32 UTC,2026-12-31,stablecoins,278.6061,278.6246,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-31 15:27 UTC,2026-12-31,open_interest,35290.0327,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2026-12-31 15:27 UTC,2026-12-31,dvol,60.38,61.11,,down,92,ok,Deribit,Price swings that options traders expect.
+2026-12-31 15:27 UTC,2026-12-31,stablecoins,278.6049,278.6246,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2026-12-31 15:27 UTC,2026-12-30,hy_spread,3.56,3.51,pp,up,93,ok,FRED,Stress in risky company debt. A sharp rise is a warning for all risk assets.
