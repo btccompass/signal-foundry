@@ -22,5 +22,13 @@
   "dollar_helps": false,
   "money_helps": false,
   "written": "2026-12-30 01:11 UTC"
+ },
+ "2026-12-30": {
+  "decision": null,
+  "close": 49999.98,
+  "average": 70553.84,
+  "dollar_helps": false,
+  "money_helps": false,
+  "written": "2026-12-31 01:07 UTC"
  }
 }
