@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31 01:07 UTC",
+ "updated": "2026-12-31 02:02 UTC",
  "as_of": "2026-12-30",
  "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
@@ -85,9 +85,9 @@
     {
      "key": "stocks",
      "name": "US stocks",
-     "now": "7,393",
+     "now": "7,331",
      "side": "bad",
-     "text": "The S&P 500 is below its 200-day average of 7,399, and 5% below its high. A large fall in stocks usually pulls Bitcoin down too."
+     "text": "The S&P 500 is below its 200-day average of 7,402, and 6% below its high. A large fall in stocks usually pulls Bitcoin down too."
     },
     {
      "key": "economy",
@@ -144,7 +144,7 @@
     {
      "key": "mvrv",
      "name": "Price against what holders paid",
-     "now": "0.97 times",
+     "now": "1.01 times",
      "side": "good",
      "text": "Under 1 means the average holder is losing money. Past lows formed there, though price often fell further first."
     },

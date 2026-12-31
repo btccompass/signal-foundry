@@ -2,6 +2,18 @@
  {
   "date": "2026-12-31",
   "level": "high",
+  "metric": "mvrv",
+  "text": "MVRV crossed above 1: the average holder is now in profit"
+ },
+ {
+  "date": "2026-12-31",
+  "level": "high",
+  "metric": "thesis",
+  "text": "The thesis changed from “Downtrend, historically cheap: possible bottom, not confirmed” to “Downtrend, getting cheaper”"
+ },
+ {
+  "date": "2026-12-31",
+  "level": "high",
   "metric": "realized_price",
   "text": "Bitcoin closed above its realised price ($49,295)"
  },
