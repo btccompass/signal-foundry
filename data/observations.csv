@@ -633,3 +633,7 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2027-01-01 15:52 UTC,2027-01-01,open_interest,35446.31,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2027-01-01 15:52 UTC,2027-01-01,dvol,57.73,60.52,,down,85,ok,Deribit,Price swings that options traders expect.
 2027-01-01 15:52 UTC,2027-01-01,stablecoins,278.1187,278.6185,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2027-01-01 16:50 UTC,2027-01-01,funding,0.0033,0.0054,%,down,,ok,OKX,Cost of holding leveraged longs. Negative means shorts are paying.
+2027-01-01 16:50 UTC,2027-01-01,open_interest,35391.8476,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2027-01-01 16:50 UTC,2027-01-01,dvol,57.45,60.52,,down,85,ok,Deribit,Price swings that options traders expect.
+2027-01-01 16:50 UTC,2027-01-01,stablecoins,278.133,278.6185,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
