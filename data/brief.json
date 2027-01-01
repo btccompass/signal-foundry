@@ -1,12 +1,12 @@
 {
- "updated": "2026-12-31 23:13 UTC",
- "as_of": "2026-12-30",
+ "updated": "2027-01-01 00:09 UTC",
+ "as_of": "2026-12-31",
  "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
  "money": 1,
  "where": [
-  "Bitcoin closed at $50,000 on 30 December 2026. That is +4% on the day, +6% on the week and -16% on the month.",
-  "It is 60% below its record close of $124,824, and 16% above the lowest close since then, $43,079 on 5 December 2026.",
+  "Bitcoin closed at $49,383 on 31 December 2026. That is -1% on the day, 0% on the week and -17% on the month.",
+  "It is 60% below its record close of $124,824, and 15% above the lowest close since then, $43,079 on 5 December 2026.",
   "The main plan says: Stay in cash. The cycle plan says: Buy. 12 of the 17 indicators say cheap."
  ],
  "conditions": [
@@ -33,7 +33,7 @@
     {
      "key": "low",
      "name": "Time since the low",
-     "now": "25 days",
+     "now": "26 days",
      "side": "mixed",
      "text": "The lowest daily close since the top is $43,079, on 5 December 2026. A low is only certain long after it."
     }
@@ -125,7 +125,7 @@
     {
      "key": "d200",
      "name": "200-day average",
-     "now": "$68,157",
+     "now": "$68,075",
      "side": "bad",
      "text": "The price is 27% below it."
     }
@@ -151,9 +151,9 @@
     {
      "key": "model",
      "name": "Long-run growth line",
-     "now": "$76,186",
+     "now": "$76,254",
      "side": "good",
-     "text": "The lowest line of a long-run price model. The price is 34% below it. It can stay under it for months, so it is not a floor."
+     "text": "The lowest line of a long-run price model. The price is 35% below it. It can stay under it for months, so it is not a floor."
     }
    ]
   },
@@ -199,7 +199,7 @@
  "looking": [
   {
    "done": false,
-   "what": "A daily close above $54,073",
+   "what": "A daily close above $53,580",
    "why": "The 50-day average, where the main plan can go long. The price is 8% below it."
   },
   {
@@ -210,7 +210,7 @@
   {
    "done": false,
    "what": "The low at $43,079 to hold for 40 days",
-   "why": "It has held for 25. A daily close below it means the low is not in."
+   "why": "It has held for 26. A daily close below it means the low is not in."
   },
   {
    "done": false,
@@ -287,7 +287,7 @@
  },
  "votes": 12,
  "before": {
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "sides": {
    "season": "good",
    "low": "mixed",

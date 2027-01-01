@@ -237,8 +237,8 @@
   "confidence": null,
   "basis": null,
   "source": "https://cointelegraph.com/magazine/bitcoin-four-year-cycle-dead-debate-bear-market-2026-benjamin-cowen",
-  "status": "open",
-  "resolved": null,
-  "outcome": null
+  "status": "correct",
+  "resolved": "2026-12-31",
+  "outcome": "Never happened. Closes ranged from $43,079 to $86,620."
  }
 ]

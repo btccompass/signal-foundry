@@ -3,13 +3,13 @@
  "holds": 0.0,
  "goal": 0.0,
  "pending": false,
- "day": "2026-12-30",
+ "day": "2026-12-31",
  "joined": true,
  "start": 1000.0,
- "decided": "2026-12-30",
+ "decided": "2026-12-31",
  "page": {
-  "day": "2026-12-30",
-  "price": 49999.98,
+  "day": "2026-12-31",
+  "price": 49382.95,
   "size": 0.0,
   "aim": 0.0
  }

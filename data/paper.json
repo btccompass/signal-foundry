@@ -89,27 +89,27 @@
    "fees": 4.780004866809278
   }
  },
- "done": "2026-12-30",
- "runs": 112,
+ "done": "2026-12-31",
+ "runs": 113,
  "held_back": 0,
- "days": 5,
+ "days": 6,
  "missed_days": 0,
- "streak": 5,
+ "streak": 6,
  "values": {
-  "spot": 9818.47,
-  "plan": 9818.47,
-  "extra": 9818.47,
-  "hold": 9818.47,
-  "safe": 9818.47,
+  "spot": 9841.31,
+  "plan": 9841.31,
+  "extra": 9841.31,
+  "hold": 9841.31,
+  "safe": 9841.31,
   "main": 10000.0,
   "calm": 10000.0,
-  "bounce": 10122.6,
-  "tuned": 10013.93,
-  "tuned15": 10013.93
+  "bounce": 10134.01,
+  "tuned": 10025.1,
+  "tuned15": 10025.1
  },
- "price": 49300.45,
- "priced": "2026-12-31 23:13 UTC",
- "updated": "2026-12-31 23:13 UTC",
+ "price": 49415.15,
+ "priced": "2027-01-01 00:09 UTC",
+ "updated": "2027-01-01 00:09 UTC",
  "problems": [],
  "holds": {
   "own": true,
@@ -120,7 +120,7 @@
  "next": [],
  "main_started": "2026-12-28 07:36 UTC",
  "main_missed": 0,
- "main_done": "2026-12-30",
+ "main_done": "2026-12-31",
  "main_waiting": null,
  "safety": {
   "own": true,
@@ -129,7 +129,7 @@
   "out": false,
   "next": null,
   "can_act_from": "2027-12-04",
-  "average": 70553.84,
+  "average": 70421.95,
   "under": true,
   "dollar_helps": false,
   "money_helps": false
@@ -306,6 +306,26 @@
    "extra_on": 0,
    "main_size": 0.0,
    "written": "2026-12-31 00:10 UTC"
+  },
+  {
+   "date": "2026-12-31",
+   "price": 49415.15,
+   "spot": 9841.31,
+   "plan": 9841.31,
+   "extra": 9841.31,
+   "hold": 9841.31,
+   "safe": 9841.31,
+   "main": 10000.0,
+   "calm": 10000.0,
+   "bounce": 10134.01,
+   "tuned": 10025.1,
+   "tuned15": 10025.1,
+   "owns": 1,
+   "half": 0,
+   "short": 0,
+   "extra_on": 0,
+   "main_size": 0.0,
+   "written": "2027-01-01 00:09 UTC"
   }
  ]
 }
