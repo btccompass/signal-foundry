@@ -583,3 +583,10 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2027-01-01 00:09 UTC,2027-01-01,open_interest,33903.1775,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2027-01-01 00:09 UTC,2027-01-01,dvol,60.36,60.52,,down,92,ok,Deribit,Price swings that options traders expect.
 2027-01-01 00:09 UTC,2026-12-31,stablecoins,278.6185,278.6246,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2027-01-01 01:15 UTC,2026-12-31,mvrv,1.0013,1.0134,x,down,3,ok,Explore21,"Below 1 the average coin is held at a loss. It has usually come late in bear markets, and price has usually fallen further first."
+2027-01-01 01:15 UTC,2026-12-31,mvrv_z,0.002,0.0211,,down,3,ok,Explore21,"Same idea as MVRV, scaled by history. Around or below 0 is historically cheap."
+2027-01-01 01:15 UTC,2026-12-31,realized_price,49256.7559,49286.8806,$,down,63,ok,Explore21,Average on-chain cost of all coins. A falling value means holders are locking in losses.
+2027-01-01 01:15 UTC,2026-12-31,puell,0.7641,0.7682,x,down,19,ok,Explore21,Miner income against its yearly average. Low values mean miners are under pressure.
+2027-01-01 01:15 UTC,2027-01-01,open_interest,33905.1871,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2027-01-01 01:15 UTC,2027-01-01,dvol,60.47,60.52,,down,92,ok,Deribit,Price swings that options traders expect.
+2027-01-01 01:15 UTC,2027-01-01,stablecoins,278.1017,278.6185,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.

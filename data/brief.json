@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01 00:09 UTC",
+ "updated": "2027-01-01 01:15 UTC",
  "as_of": "2026-12-31",
  "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
@@ -7,7 +7,7 @@
  "where": [
   "Bitcoin closed at $49,383 on 31 December 2026. That is -1% on the day, 0% on the week and -17% on the month.",
   "It is 60% below its record close of $124,824, and 15% above the lowest close since then, $43,079 on 5 December 2026.",
-  "The main plan says: Stay in cash. The cycle plan says: Buy. 12 of the 17 indicators say cheap."
+  "The main plan says: Stay in cash. The cycle plan says: Buy. 10 of the 17 indicators say cheap."
  ],
  "conditions": [
   "7 of the 20 checks help Bitcoin, 7 hurt it and 6 are mixed or background.",
@@ -137,14 +137,14 @@
     {
      "key": "votes",
      "name": "Our 17 indicators",
-     "now": "12 say cheap",
+     "now": "10 say cheap",
      "side": "good",
-     "text": "0 say expensive. The cycle plan buys at 10 or more cheap."
+     "text": "1 say expensive. The cycle plan buys at 10 or more cheap."
     },
     {
      "key": "mvrv",
      "name": "Price against what holders paid",
-     "now": "1.01 times",
+     "now": "1.00 times",
      "side": "good",
      "text": "Under 1 means the average holder is losing money. Past lows formed there, though price often fell further first."
     },
@@ -177,7 +177,7 @@
     {
      "key": "stable",
      "name": "Cash inside crypto",
-     "now": "$279 billion",
+     "now": "$278 billion",
      "side": "mixed",
      "text": "Down 8% in three months. Our tests found this says little about where Bitcoin goes next."
     }
@@ -189,7 +189,7 @@
     {
      "key": "dominance",
      "name": "Bitcoin's share of crypto",
-     "now": "55%",
+     "now": "54%",
      "side": "mixed",
      "text": "Other coins usually lose against Bitcoin until money gets easy again. Right now 45% of the big ones are beating it. We hold only Bitcoin."
     }
@@ -261,7 +261,9 @@
   }
  ],
  "wrong": "A daily close below $43,079 would mean the low is not in. The main danger is stocks: a fall of about 21% would take the S&P 500 to its 200-week average, and Bitcoin would probably fall with it.",
- "changed": [],
+ "changed": [
+  "10 indicators say cheap, against 12 the day before."
+ ],
  "missing": [],
  "sides": {
   "season": "good",
@@ -285,7 +287,7 @@
   "stable": "mixed",
   "dominance": "mixed"
  },
- "votes": 12,
+ "votes": 10,
  "before": {
   "date": "2026-12-30",
   "sides": {
