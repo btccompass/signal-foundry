@@ -2,6 +2,18 @@
  {
   "date": "2027-01-02",
   "level": "high",
+  "metric": "mvrv",
+  "text": "MVRV crossed below 1: the average holder is now at a loss"
+ },
+ {
+  "date": "2027-01-02",
+  "level": "high",
+  "metric": "thesis",
+  "text": "The thesis changed from “Downtrend, getting cheaper” to “Downtrend, historically cheap: possible bottom, not confirmed”"
+ },
+ {
+  "date": "2027-01-02",
+  "level": "high",
   "metric": "funding",
   "text": "Funding turned negative: shorts are paying"
  },

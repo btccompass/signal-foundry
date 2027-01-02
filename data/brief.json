@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02 00:09 UTC",
+ "updated": "2027-01-02 01:03 UTC",
  "as_of": "2027-01-01",
  "lead": "Bitcoin is cheap and may be near its low, but money is only partly helping.",
  "phase": "bottom",
@@ -7,7 +7,7 @@
  "where": [
   "Bitcoin closed at $47,381 on 1 January 2027. That is -4% on the day, -5% on the week and -20% on the month.",
   "It is 62% below its record close of $124,824, and 10% above the lowest close since then, $43,079 on 5 December 2026.",
-  "The main plan says: Stay in cash. The cycle plan says: Buy. 10 of the 17 indicators say cheap."
+  "The main plan says: Stay in cash. The cycle plan says: Buy. 12 of the 17 indicators say cheap."
  ],
  "conditions": [
   "7 of the 20 checks help Bitcoin, 7 hurt it and 6 are mixed or background.",
@@ -137,14 +137,14 @@
     {
      "key": "votes",
      "name": "Our 17 indicators",
-     "now": "10 say cheap",
+     "now": "12 say cheap",
      "side": "good",
      "text": "1 say expensive. The cycle plan buys at 10 or more cheap."
     },
     {
      "key": "mvrv",
      "name": "Price against what holders paid",
-     "now": "1.00 times",
+     "now": "0.96 times",
      "side": "good",
      "text": "Under 1 means the average holder is losing money. Past lows formed there, though price often fell further first."
     },
@@ -191,7 +191,7 @@
      "name": "Bitcoin's share of crypto",
      "now": "54%",
      "side": "mixed",
-     "text": "Other coins usually lose against Bitcoin until money gets easy again. Right now 45% of the big ones are beating it. We hold only Bitcoin."
+     "text": "Other coins usually lose against Bitcoin until money gets easy again. Right now 52% of the big ones are beating it. We hold only Bitcoin."
     }
    ]
   }
@@ -261,7 +261,9 @@
   }
  ],
  "wrong": "A daily close below $43,079 would mean the low is not in. The main danger is stocks: a fall of about 21% would take the S&P 500 to its 200-week average, and Bitcoin would probably fall with it.",
- "changed": [],
+ "changed": [
+  "12 indicators say cheap, against 10 the day before."
+ ],
  "missing": [],
  "sides": {
   "season": "good",
@@ -285,7 +287,7 @@
   "stable": "mixed",
   "dominance": "mixed"
  },
- "votes": 10,
+ "votes": 12,
  "before": {
   "date": "2026-12-31",
   "sides": {

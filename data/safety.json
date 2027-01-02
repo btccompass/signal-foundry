@@ -38,5 +38,13 @@
   "dollar_helps": false,
   "money_helps": false,
   "written": "2027-01-01 01:15 UTC"
+ },
+ "2027-01-01": {
+  "decision": null,
+  "close": 47381.01,
+  "average": 70284.49,
+  "dollar_helps": false,
+  "money_helps": false,
+  "written": "2027-01-02 01:03 UTC"
  }
 }

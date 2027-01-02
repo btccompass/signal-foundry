@@ -1,8 +1,8 @@
 {
- "updated": "2027-01-02 00:09 UTC",
+ "updated": "2027-01-02 01:03 UTC",
  "mode": "live",
  "thesis": {
-  "stance": "Downtrend, getting cheaper",
+  "stance": "Downtrend, historically cheap: possible bottom, not confirmed",
   "confidence": "Medium",
   "confidence_basis": "6 of 6 evidence areas available; the evidence conflicts. This is a grade, not a probability.",
   "price": 47381.01,
@@ -10,7 +10,7 @@
   "levels": {
    "cycle_low": 43079.0,
    "cycle_low_date": "2026-12-05",
-   "realised_price": 49257,
+   "realised_price": 49241,
    "sma200": 67980,
    "sma365": 71199,
    "support_band": 70166
@@ -18,7 +18,7 @@
   "evidence_for_upside": [
    {
     "area": "Valuation",
-    "text": "MVRV is 1.00. Price is close to the average holder’s cost."
+    "text": "MVRV is 0.96. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
    },
    {
     "area": "Momentum",
@@ -44,7 +44,7 @@
    },
    {
     "area": "Holders",
-    "text": "Realised price has fallen 6.8% in 30 days: holders are still selling at a loss."
+    "text": "Realised price has fallen 6.7% in 30 days: holders are still selling at a loss."
    },
    {
     "area": "Momentum",
@@ -71,7 +71,7 @@
     "support": [
      {
       "area": "Valuation",
-      "text": "MVRV is 1.00. Price is close to the average holder’s cost."
+      "text": "MVRV is 0.96. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
      },
      {
       "area": "Momentum",
@@ -97,7 +97,7 @@
      },
      {
       "area": "Holders",
-      "text": "Realised price has fallen 6.8% in 30 days: holders are still selling at a loss."
+      "text": "Realised price has fallen 6.7% in 30 days: holders are still selling at a loss."
      },
      {
       "area": "Momentum",
@@ -133,11 +133,11 @@
    },
    "base": {
     "title": "Bottoming takes time",
-    "summary": "The trend decides until valuation reaches an extreme.",
+    "summary": "Price is cheap against past cycles but still in a downtrend. Expect a wide range and retests rather than a straight recovery.",
     "support": [
      {
       "area": "Valuation",
-      "text": "MVRV is 1.00. Price is close to the average holder’s cost."
+      "text": "MVRV is 0.96. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
      },
      {
       "area": "Sentiment",
@@ -149,7 +149,7 @@
      },
      {
       "area": "Holders",
-      "text": "Realised price has fallen 6.8% in 30 days: holders are still selling at a loss."
+      "text": "Realised price has fallen 6.7% in 30 days: holders are still selling at a loss."
      }
     ],
     "against": [
@@ -172,7 +172,7 @@
    },
    "bear": {
     "title": "One more leg down",
-    "summary": "A break of the long-term averages would reopen lower levels.",
+    "summary": "After MVRV first fell below 1, price fell a further 0% to 58% within a year in the 5 earlier episodes.",
     "support": [
      {
       "area": "Trend",
@@ -180,7 +180,7 @@
      },
      {
       "area": "Holders",
-      "text": "Realised price has fallen 6.8% in 30 days: holders are still selling at a loss."
+      "text": "Realised price has fallen 6.7% in 30 days: holders are still selling at a loss."
      },
      {
       "area": "Momentum",
@@ -202,7 +202,7 @@
     "against": [
      {
       "area": "Valuation",
-      "text": "MVRV is 1.00. Price is close to the average holder’s cost."
+      "text": "MVRV is 0.96. The average holder is at a loss, which happened in only 5 earlier periods since 2011."
      },
      {
       "area": "Momentum",
@@ -239,13 +239,13 @@
  "changes": [
   {
    "level": "high",
-   "metric": "funding",
-   "text": "Funding turned negative: shorts are paying"
+   "metric": "mvrv",
+   "text": "MVRV crossed below 1: the average holder is now at a loss"
   },
   {
    "level": "high",
-   "metric": "realized_price",
-   "text": "Bitcoin closed below its realised price ($49,257)"
+   "metric": "thesis",
+   "text": "The thesis changed from “Downtrend, getting cheaper” to “Downtrend, historically cheap: possible bottom, not confirmed”"
   }
  ],
  "observations": {
@@ -258,7 +258,7 @@
    "direction": "down",
    "percentile_4y": 29,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -274,7 +274,7 @@
    "direction": "down",
    "percentile_4y": 48,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -290,7 +290,7 @@
    "direction": "down",
    "percentile_4y": 52,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -306,7 +306,7 @@
    "direction": "up",
    "percentile_4y": 100,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -322,7 +322,7 @@
    "direction": "down",
    "percentile_4y": 50,
    "as_of": "2026-12-27",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -338,7 +338,7 @@
    "direction": "down",
    "percentile_4y": 24,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -354,7 +354,7 @@
    "direction": "down",
    "percentile_4y": 4,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -370,7 +370,7 @@
    "direction": "down",
    "percentile_4y": 6,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -386,7 +386,7 @@
    "direction": "up",
    "percentile_4y": 100,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance close, computed here",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -396,65 +396,65 @@
   "mvrv": {
    "metric": "mvrv",
    "label": "MVRV ratio",
-   "value": 1.0013,
+   "value": 0.9609,
    "unit": "x",
-   "previous": 1.0134,
+   "previous": 1.0013,
    "direction": "down",
-   "percentile_4y": 3,
-   "as_of": "2026-12-31",
-   "collected": "2027-01-02 00:09 UTC",
+   "percentile_4y": 2,
+   "as_of": "2027-01-01",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
-   "age_days": 2,
+   "age_days": 1,
    "significance": "Below 1 the average coin is held at a loss. It has usually come late in bear markets, and price has usually fallen further first."
   },
   "mvrv_z": {
    "metric": "mvrv_z",
    "label": "MVRV Z-Score",
-   "value": 0.002,
+   "value": -0.0614,
    "unit": "",
-   "previous": 0.0211,
+   "previous": 0.002,
    "direction": "down",
-   "percentile_4y": 3,
-   "as_of": "2026-12-31",
-   "collected": "2027-01-02 00:09 UTC",
+   "percentile_4y": 2,
+   "as_of": "2027-01-01",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
-   "age_days": 2,
+   "age_days": 1,
    "significance": "Same idea as MVRV, scaled by history. Around or below 0 is historically cheap."
   },
   "realized_price": {
    "metric": "realized_price",
    "label": "Realised price",
-   "value": 49256.7559,
+   "value": 49240.9841,
    "unit": "$",
-   "previous": 49286.8806,
+   "previous": 49256.7559,
    "direction": "down",
    "percentile_4y": 63,
-   "as_of": "2026-12-31",
-   "collected": "2027-01-02 00:09 UTC",
+   "as_of": "2027-01-01",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
-   "age_days": 2,
+   "age_days": 1,
    "significance": "Average on-chain cost of all coins. A falling value means holders are locking in losses."
   },
   "puell": {
    "metric": "puell",
    "label": "Puell Multiple",
-   "value": 0.7641,
+   "value": 0.674,
    "unit": "x",
-   "previous": 0.7682,
+   "previous": 0.7641,
    "direction": "down",
-   "percentile_4y": 19,
-   "as_of": "2026-12-31",
-   "collected": "2027-01-02 00:09 UTC",
+   "percentile_4y": 8,
+   "as_of": "2027-01-01",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Explore21",
    "url": "https://charts.explore21.com/",
    "quality": "ok",
-   "age_days": 2,
+   "age_days": 1,
    "significance": "Miner income against its yearly average. Low values mean miners are under pressure."
   },
   "fear_greed": {
@@ -466,7 +466,7 @@
    "direction": "down",
    "percentile_4y": 7,
    "as_of": "2027-01-02",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Alternative.me",
    "url": "https://alternative.me/crypto/fear-and-greed-index/",
    "quality": "ok",
@@ -482,7 +482,7 @@
    "direction": "down",
    "percentile_4y": null,
    "as_of": "2027-01-02",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "OKX",
    "url": "https://www.okx.com/",
    "quality": "ok",
@@ -492,13 +492,13 @@
   "open_interest": {
    "metric": "open_interest",
    "label": "Open interest (OKX perpetual)",
-   "value": 33476.3896,
+   "value": 33304.1113,
    "unit": "BTC",
    "previous": null,
    "direction": "flat",
    "percentile_4y": null,
    "as_of": "2027-01-02",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "OKX",
    "url": "https://www.okx.com/",
    "quality": "ok",
@@ -508,13 +508,13 @@
   "dvol": {
    "metric": "dvol",
    "label": "Implied volatility (DVOL)",
-   "value": 62.89,
+   "value": 64.22,
    "unit": "",
    "previous": 61.47,
    "direction": "up",
-   "percentile_4y": 96,
+   "percentile_4y": 97,
    "as_of": "2027-01-02",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Deribit",
    "url": "https://www.deribit.com/",
    "quality": "ok",
@@ -530,7 +530,7 @@
    "direction": "down",
    "percentile_4y": 67,
    "as_of": "2027-01-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "DefiLlama",
    "url": "https://defillama.com/stablecoins",
    "quality": "ok",
@@ -546,7 +546,7 @@
    "direction": "flat",
    "percentile_4y": 32,
    "as_of": "2026-12-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DFF",
    "quality": "ok",
@@ -562,7 +562,7 @@
    "direction": "down",
    "percentile_4y": 97,
    "as_of": "2026-12-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DGS10",
    "quality": "ok",
@@ -578,7 +578,7 @@
    "direction": "up",
    "percentile_4y": 99,
    "as_of": "2026-12-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DFII10",
    "quality": "ok",
@@ -594,7 +594,7 @@
    "direction": "flat",
    "percentile_4y": 53,
    "as_of": "2026-12-31",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/T10Y2Y",
    "quality": "ok",
@@ -610,7 +610,7 @@
    "direction": "down",
    "percentile_4y": 89,
    "as_of": "2026-12-24",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DTWEXBGS",
    "quality": "ok",
@@ -626,7 +626,7 @@
    "direction": "up",
    "percentile_4y": 93,
    "as_of": "2026-12-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
    "quality": "ok",
@@ -642,7 +642,7 @@
    "direction": "down",
    "percentile_4y": 42,
    "as_of": "2026-12-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WALCL",
    "quality": "ok",
@@ -658,7 +658,7 @@
    "direction": "up",
    "percentile_4y": 89,
    "as_of": "2026-12-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WDTGAL",
    "quality": "ok",
@@ -674,7 +674,7 @@
    "direction": "up",
    "percentile_4y": 32,
    "as_of": "2026-12-31",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/RRPONTSYD",
    "quality": "ok",
@@ -690,7 +690,7 @@
    "direction": "down",
    "percentile_4y": 100,
    "as_of": "2026-11-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/WM2NS",
    "quality": "ok",
@@ -706,7 +706,7 @@
    "direction": "down",
    "percentile_4y": 98,
    "as_of": "2026-11-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/CPIAUCSL",
    "quality": "ok",
@@ -722,7 +722,7 @@
    "direction": "down",
    "percentile_4y": 86,
    "as_of": "2026-12-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DGS2",
    "quality": "ok",
@@ -738,7 +738,7 @@
    "direction": "down",
    "percentile_4y": 44,
    "as_of": "2026-12-25",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/NFCI",
    "quality": "ok",
@@ -754,7 +754,7 @@
    "direction": "up",
    "percentile_4y": 2,
    "as_of": "2026-12-26",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/ICSA",
    "quality": "ok",
@@ -770,7 +770,7 @@
    "direction": "down",
    "percentile_4y": 44,
    "as_of": "2026-11-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/UNRATE",
    "quality": "ok",
@@ -786,7 +786,7 @@
    "direction": "up",
    "percentile_4y": 11,
    "as_of": "2026-12-25",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/ECBASSETSW",
    "quality": "ok",
@@ -802,7 +802,7 @@
    "direction": "up",
    "percentile_4y": 6,
    "as_of": "2026-11-01",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/JPNASSETS",
    "quality": "ok",
@@ -818,7 +818,7 @@
    "direction": "up",
    "percentile_4y": 18,
    "as_of": "2026-12-24",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DEXUSEU",
    "quality": "ok",
@@ -834,7 +834,7 @@
    "direction": "down",
    "percentile_4y": 98,
    "as_of": "2026-12-24",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/DEXJPUS",
    "quality": "ok",
@@ -850,7 +850,7 @@
    "direction": "down",
    "percentile_4y": 25,
    "as_of": "2026-12-27",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "Binance",
    "url": "https://www.binance.com/en/trade/BTC_USDT",
    "quality": "ok",
@@ -866,7 +866,7 @@
    "direction": "down",
    "percentile_4y": 86,
    "as_of": "2026-12-30",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED",
    "url": "https://fred.stlouisfed.org/series/SP500",
    "quality": "ok",
@@ -882,7 +882,7 @@
    "direction": "down",
    "percentile_4y": 20,
    "as_of": "2026-12-31",
-   "collected": "2027-01-02 00:09 UTC",
+   "collected": "2027-01-02 01:03 UTC",
    "source": "FRED, computed here",
    "url": "https://fred.stlouisfed.org/",
    "quality": "ok",
