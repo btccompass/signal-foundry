@@ -1,5 +1,17 @@
 [
  {
+  "date": "2027-01-02",
+  "level": "high",
+  "metric": "funding",
+  "text": "Funding turned negative: shorts are paying"
+ },
+ {
+  "date": "2027-01-02",
+  "level": "high",
+  "metric": "realized_price",
+  "text": "Bitcoin closed below its realised price ($49,257)"
+ },
+ {
   "date": "2026-12-31",
   "level": "high",
   "metric": "mvrv",

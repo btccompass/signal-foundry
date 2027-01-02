@@ -657,3 +657,16 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2027-01-01 23:11 UTC,2027-01-01,open_interest,33488.2938,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2027-01-01 23:11 UTC,2027-01-01,dvol,62.34,60.52,,up,96,ok,Deribit,Price swings that options traders expect.
 2027-01-01 23:11 UTC,2027-01-01,stablecoins,278.142,278.6185,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
+2027-01-02 00:09 UTC,2027-01-01,btc,47381.01,49382.95,$,down,29,ok,Binance,Everything else is judged against this.
+2027-01-02 00:09 UTC,2027-01-01,sma200,67980.3914,68075.1313,$,down,48,ok,"Binance close, computed here",The usual line between long uptrends and downtrends.
+2027-01-02 00:09 UTC,2027-01-01,sma365,71198.5961,71311.7556,$,down,52,ok,"Binance close, computed here",CryptoQuant's dividing line between bull and bear markets.
+2027-01-02 00:09 UTC,2027-01-01,sma200w,68931.5598,68913.6805,$,up,100,ok,"Binance close, computed here","A long-run floor that has broken before, in 2022 and now."
+2027-01-02 00:09 UTC,2027-01-01,rsi_d,42.9368,48.4706,,down,24,ok,"Binance close, computed here",Momentum. Oversold can stay oversold in a downtrend.
+2027-01-02 00:09 UTC,2027-01-01,rsi_w,30.1164,31.3296,,down,4,ok,"Binance close, computed here","Slower momentum, fewer false alarms."
+2027-01-02 00:09 UTC,2027-01-01,drawdown,-62.0419,-60.4381,%,down,6,ok,"Binance close, computed here",Past cycle lows were 77% to 93% down on daily closes.
+2027-01-02 00:09 UTC,2027-01-01,vol30,89.608,88.7862,%,up,100,ok,"Binance close, computed here",How violent the market is now.
+2027-01-02 00:09 UTC,2027-01-02,fear_greed,12.0,19.0,/100,down,7,ok,Alternative.me,"Crowd mood. Extremes matter, the middle does not."
+2027-01-02 00:09 UTC,2027-01-02,funding,-0.0039,0.0033,%,down,,ok,OKX,Cost of holding leveraged longs. Negative means shorts are paying.
+2027-01-02 00:09 UTC,2027-01-02,open_interest,33476.3896,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2027-01-02 00:09 UTC,2027-01-02,dvol,62.89,61.47,,up,96,ok,Deribit,Price swings that options traders expect.
+2027-01-02 00:09 UTC,2027-01-01,stablecoins,278.1334,278.6185,$bn,down,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
