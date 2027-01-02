@@ -734,3 +734,6 @@ collected,as_of,metric,value,previous,unit,direction,percentile_4y,quality,sourc
 2027-01-02 18:08 UTC,2027-01-02,stablecoins,278.3843,278.1334,$bn,up,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
 2027-01-02 18:49 UTC,2027-01-02,open_interest,33980.8446,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
 2027-01-02 18:49 UTC,2027-01-02,dvol,63.15,61.47,,up,97,ok,Deribit,Price swings that options traders expect.
+2027-01-02 19:41 UTC,2027-01-02,open_interest,33891.6551,,BTC,flat,,ok,OKX,"Size of leveraged positions on one exchange, not the whole market."
+2027-01-02 19:41 UTC,2027-01-02,dvol,63.58,61.47,,up,97,ok,Deribit,Price swings that options traders expect.
+2027-01-02 19:41 UTC,2027-01-02,stablecoins,278.3957,278.1334,$bn,up,67,ok,DefiLlama,Dollars already inside crypto and able to buy.
