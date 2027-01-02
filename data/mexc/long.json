@@ -1,11 +1,11 @@
 {
- "updated": "2027-01-02 16:11 UTC",
+ "updated": "2027-01-02 16:46 UTC",
  "started": "2026-12-29 00:03 UTC",
- "runs": 120,
+ "runs": 121,
  "bots": {
   "long15": {
    "start": 1000,
-   "value": 956.78,
+   "value": 952.25,
    "want": {
     "own": true,
     "half": false,
@@ -55,7 +55,7 @@
   },
   "long": {
    "start": 1000,
-   "value": 956.95,
+   "value": 952.45,
    "want": {
     "own": true,
     "half": false,

@@ -1,6 +1,12 @@
 [
  {
   "date": "2027-01-02",
+  "level": "data",
+  "metric": "dvol",
+  "text": "Implied volatility (DVOL) could not be collected"
+ },
+ {
+  "date": "2027-01-02",
   "level": "high",
   "metric": "funding",
   "text": "Funding turned positive: longs are paying"
